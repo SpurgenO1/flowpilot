@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarPlusIcon, NotePencilIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
-import { EVC_LABEL, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
+import { EVC_LABEL, istDate, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
 import { useState } from "react";
 import { Avatar, LevelTag } from "@/components/paper/marks";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,7 @@ export function ScheduleForm({ visit }: { visit: EvcVisit }) {
       </div>
       <label className="flex items-center gap-2 text-[13px] text-ink-2">
         Visit on
-        <Input type="date" value={date} min={now.slice(0, 10)} onChange={(e) => setDate(e.target.value)} className="w-auto" />
+        <Input type="date" value={date} min={istDate(now)} onChange={(e) => setDate(e.target.value)} className="w-auto" />
       </label>
       <Button type="submit" className="w-full" disabled={panel.length < 3 || schedule.isPending}>
         <CalendarPlusIcon /> Confirm visit and notify the panel
@@ -150,7 +150,7 @@ export function EvcPanel({ visit, canSchedule, canReport }: { visit: EvcVisit; c
         </blockquote>
       )}
       {canSchedule && <ScheduleForm visit={visit} />}
-      {canReport && (visit.scheduledOn && visit.scheduledOn > now.slice(0, 10) ? <p className="text-[13px] text-ink-3">You can file the report once the visit has happened.</p> : <ReportForm visit={visit} />)}
+      {canReport && (visit.scheduledOn && visit.scheduledOn > istDate(now) ? <p className="text-[13px] text-ink-3">You can file the report once the visit has happened.</p> : <ReportForm visit={visit} />)}
     </div>
   );
 }

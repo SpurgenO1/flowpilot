@@ -1,0 +1,9 @@
+# FlowPilot AI service. PaddleOCR is optional (Docker build arg INSTALL_PADDLE=1).
+anthropic>=1.17,<2
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+pypdf==6.21.1
+pypdfium2==5.14.0
+pytesseract==0.3.13
+pillow==11.3.0

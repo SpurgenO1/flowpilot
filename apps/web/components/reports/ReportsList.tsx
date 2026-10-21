@@ -1,7 +1,7 @@
 "use client";
 
 import { DownloadSimpleIcon, FilePdfIcon } from "@phosphor-icons/react/dist/ssr";
-import type { ReportType } from "@flowpilot/shared";
+import { istDate, type ReportType } from "@flowpilot/shared";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ export function ReportsList() {
   const get = async (type: ReportType, format: "csv" | "pdf") => {
     setBusy(`${type}:${format}`);
     try {
-      await download(`/reports/${type}?format=${format}`, `flowpilot-${type}-${me.now.slice(0, 10)}.${format}`);
+      await download(`/reports/${type}?format=${format}`, `flowpilot-${type}-${istDate(me.now)}.${format}`);
     } catch (e) {
       toast.error((e as ApiError).message);
     } finally {

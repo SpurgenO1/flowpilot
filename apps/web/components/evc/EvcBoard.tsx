@@ -1,6 +1,6 @@
 "use client";
 
-import type { EvcVisit } from "@flowpilot/shared";
+import { istDate, type EvcVisit } from "@flowpilot/shared";
 import Link from "next/link";
 import { Empty, Loading } from "@/components/paper/marks";
 import { useMe } from "@/lib/auth";
@@ -21,7 +21,7 @@ function Calendar({ visits, now, caseBase }: { visits: EvcVisit[]; now: string; 
       <div className="scrollbar-thin overflow-x-auto">
         <div className="grid min-w-[900px] grid-cols-[repeat(14,minmax(0,1fr))]">
           {days.map((d) => {
-            const today = d === now.slice(0, 10);
+            const today = d === istDate(now);
             const weekend = ["Sat", "Sun"].includes(fmtWeekday(d));
             return (
               <div key={d} className={cn("min-h-[120px] border-r border-rule p-1.5 last:border-r-0", weekend && "bg-sheet-2/80", today && "bg-blue-wash/60")}>
@@ -87,8 +87,8 @@ export function EvcBoard() {
 
   const groups: [string, string, EvcVisit[]][] = isMember
     ? [
-        ["Report due", "Visits that have happened and still need your report", visits.filter((v) => v.status === "SCHEDULED" && v.scheduledOn && v.scheduledOn <= now.slice(0, 10))],
-        ["Coming up", "Your scheduled visits", visits.filter((v) => v.status === "SCHEDULED" && v.scheduledOn && v.scheduledOn > now.slice(0, 10))],
+        ["Report due", "Visits that have happened and still need your report", visits.filter((v) => v.status === "SCHEDULED" && v.scheduledOn && v.scheduledOn <= istDate(now))],
+        ["Coming up", "Your scheduled visits", visits.filter((v) => v.status === "SCHEDULED" && v.scheduledOn && v.scheduledOn > istDate(now))],
         ["Filed", "Reports you have submitted", visits.filter((v) => v.status === "COMPLETED")],
       ]
     : [

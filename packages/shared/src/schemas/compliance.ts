@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DocType, DocValidityStatus, Rag, UndertakingStatus } from "../enums";
+import { DocType, DocValidityStatus, OcrEngine, Rag, UndertakingStatus } from "../enums";
 import { Id, IsoDate, IsoDateTime, Ref, RegionRef } from "./common";
 
 /* ── Documents and OCR ─────────────────────────────────────────── */
@@ -14,7 +14,7 @@ export type OcrField = z.infer<typeof OcrField>;
 
 /** Output of the AI service. Shown as "extracted, needs verification" until an official confirms it. */
 export const OcrResult = z.object({
-  engine: z.enum(["PADDLEOCR", "TESSERACT", "MOCK"]),
+  engine: OcrEngine,
   docTypeGuess: DocType,
   confidence: z.number().min(0).max(1),
   fields: z.array(OcrField),
@@ -56,6 +56,10 @@ export const UploadDocumentFields = z.object({
   renewsDocumentId: Id.optional(),
 });
 export type UploadDocumentFields = z.infer<typeof UploadDocumentFields>;
+
+/** GET /documents/:id/link — a five-minute signed link to the stored file. */
+export const DocumentLink = z.object({ url: z.string(), expiresAt: IsoDateTime });
+export type DocumentLink = z.infer<typeof DocumentLink>;
 
 /** POST /documents/:id/verify — the official confirms (or corrects) what OCR extracted. */
 export const VerifyDocumentBody = z.object({

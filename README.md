@@ -2,29 +2,55 @@
 
 AICTE approval workflow automation, compliance monitoring and alert management. Smart India Hackathon, problem statement **SIH26262**.
 
-This repository follows the **FlowPilot Technical Blueprint**: one pnpm + Turborepo monorepo, TypeScript end to end, with shared Zod schemas between the web app and the API.
+This repository follows the **FlowPilot Technical Blueprint**: one pnpm + Turborepo monorepo, TypeScript end to end, with shared Zod schemas between the web app and the API, plus a small Python service for OCR and case summaries.
 
-## What is in the repo today
+## What is in the repo
 
-| Path | Status | What it is |
-| --- | --- | --- |
-| `apps/web` | ✅ built | Next.js 16 app: landing page, login and all seven role portals (institution, officer, regional, EVC, committee, bureau, admin) |
-| `apps/web/mock-api` | ✅ temporary | In-memory stand-in for the NestJS API on the same `/api/v1` paths, so the whole demo runs before the backend exists |
-| `packages/shared` | ✅ built | Enums, Zod schemas, permission matrix and message templates, used by web (and the API next) |
-| `packages/workflow-config` | ✅ built | Default APH routes, application types, SLA rules and score settings (the seed loads these) |
-| `apps/api` | ⏳ phase 1–4 | NestJS + Prisma + BullMQ worker. Port the engines from `apps/web/mock-api` module by module |
-| `apps/ai-service` | ⏳ phase 6 | FastAPI + PaddleOCR + LLM summaries (the mock OCR in `mock-api/compliance.ts` shows the expected output) |
-| `infra/` | ⏳ phase 1 | Docker Compose + Nginx |
+| Path | What it is |
+| --- | --- |
+| `apps/web` | Next.js 16 app: landing page, login and all seven role portals (institution, officer, regional, EVC, committee, bureau, admin) |
+| `apps/api` | NestJS 11 modular monolith + Prisma (PostgreSQL 16) + BullMQ worker. Workflow engine, blocker rules, scoring, deadline job, audit chain, PDF/CSV reports, Socket.IO |
+| `apps/ai-service` | FastAPI: certificate reading (PDF text layer, Tesseract, optional PaddleOCR) and case summaries written by Claude, with offline fallbacks |
+| `packages/shared` | Enums, Zod schemas, permission matrix and message templates, used by web and API |
+| `packages/workflow-config` | Default APH routes, application types, SLA rules and score settings (the seed loads these) |
+| `infra/` | Docker Compose (nginx, web, api, worker, ai, PostgreSQL, Redis, MinIO, Mailpit) |
+| `docs/demo-script.md` | The nine demo steps with exact clicks |
 
-## Run it
+## Run everything with Docker
+
+```bash
+docker compose -f infra/docker-compose.yml up -d --build
+```
+
+| Open | What |
+| --- | --- |
+| http://localhost | FlowPilot (nginx → web, `/api` → API, `/socket.io` → API) |
+| http://localhost:4000/api/docs | Swagger for every endpoint |
+| http://localhost:8025 | Mailpit: every email and SMS FlowPilot sends lands here |
+| http://localhost:9001 | MinIO console (documents bucket) |
+
+On first start the API runs the migrations and seeds the demo world (about 10 seconds). Case summaries use Claude when `ANTHROPIC_API_KEY` is set in your shell or in `infra/.env`; without it the AI service serves the cached summary and labels it as such.
+
+PostgreSQL is published on host port **5433** (not 5432), so it does not clash with a PostgreSQL already installed on the machine. Change it with `POSTGRES_HOST_PORT`.
+
+## Run for development
 
 ```bash
 pnpm install
+docker compose -f infra/docker-compose.yml up -d postgres redis minio mailpit   # backing services only
+cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-pnpm dev:web            # http://localhost:3000
+pnpm --filter @flowpilot/api db:migrate
+pnpm --filter @flowpilot/api build && pnpm --filter @flowpilot/api db:seed
+pnpm dev                                         # web on :3000, API on :4000
+pnpm --filter @flowpilot/api dev:worker          # second terminal: deadline job, email/SMS delivery
 ```
 
-Open **Open the demo** and sign in with any of the seven demo accounts (password in `.env.example`, shared within the team).
+The AI service is optional in development; the API falls back to its offline reader if it is not running. To run it: see [`apps/ai-service/README.md`](apps/ai-service/README.md).
+
+## Demo accounts
+
+All accounts are fictional. The password is `DEMO_PASSWORD` in `apps/api/.env` (shared within the team).
 
 | Role | Email | Portal |
 | --- | --- | --- |
@@ -36,16 +62,15 @@ Open **Open the demo** and sign in with any of the seven demo accounts (password
 | Bureau Head | `head.rb@aicte.demo` | `/bureau` |
 | Admin | `admin@aicte.demo` | `/admin` |
 
-The demo data follows the blueprint's seed plan: 3 regions, 12 institutions (green, amber and red), 42 applications across all four routes and every status, 6 undertakings, 8 lease documents. All of it is fictional. To start a rehearsal from a clean state, use **Admin → Demo clock → Rebuild demo data**.
+The demo data follows the blueprint's seed plan: 3 regions, 12 institutions (green, amber and red), 42 applications across all four routes and every status, 6 undertakings, 8 lease documents. The seed replays this history through the real services, so stage history, the audit chain, escalations and notifications are all genuine. To start a rehearsal from a clean state, use **Admin → Demo clock → Rebuild demo data**.
 
-The full presenter script is in [`docs/demo-script.md`](docs/demo-script.md).
-
-## Other scripts
+## Tests
 
 ```bash
-pnpm build        # turbo: builds every app
-pnpm typecheck    # turbo: tsc in every package
-pnpm lint
+pnpm --filter @flowpilot/api test        # unit: scoring formulas, blocker rules, audit chain, offline OCR
+pnpm --filter @flowpilot/api test:e2e    # the nine demo steps against a running API (rebuilds the demo data)
+cd apps/ai-service && .venv/Scripts/python -m pytest     # date reading, OCR fields, Claude summary + fallback
+pnpm typecheck && pnpm lint
 ```
 
 ## Ground rules (from the blueprint)
@@ -54,7 +79,7 @@ pnpm lint
 2. All time comes from `ClockService.now()` (the API's clock), never the browser's.
 3. Every write writes an audit entry.
 4. State changes only through the workflow engine.
-5. Humans make decisions. The admin configures but cannot approve, return or decide.
+5. Humans make decisions. The admin configures but cannot approve, return or decide. AI output is always marked as a suggestion until an official verifies it.
 6. Nothing is hard-deleted.
 7. One feature = one folder, with the same name in web and API.
 8. Shared types and Zod schemas live only in `packages/shared`.

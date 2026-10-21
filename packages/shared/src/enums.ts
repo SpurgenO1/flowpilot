@@ -82,6 +82,10 @@ export const DocType = z.enum([
 ]);
 export type DocType = z.infer<typeof DocType>;
 
+/** How the AI service read a file: OCR engine, the PDF's own text, or the API's offline reader. */
+export const OcrEngine = z.enum(["PADDLEOCR", "TESSERACT", "TEXT_LAYER", "MOCK"]);
+export type OcrEngine = z.infer<typeof OcrEngine>;
+
 /** Document types whose validity FlowPilot tracks. */
 export const EXPIRING_DOC_TYPES: readonly DocType[] = ["LEASE_DEED", "FIRE_NOC", "BUILDING_COMPLETION"];
 

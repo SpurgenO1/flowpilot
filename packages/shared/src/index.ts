@@ -13,5 +13,6 @@ export * from "./schemas/dashboard";
 export * from "./schemas/evc";
 export * from "./schemas/notifications";
 export * from "./schemas/workflow";
+export * from "./time";
 
 export const DAY_MS = 86_400_000;

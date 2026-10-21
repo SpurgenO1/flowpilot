@@ -1,14 +1,16 @@
-import { DAY_MS } from "@flowpilot/shared";
+import { DAY_MS, IST_OFFSET_MS, istDate } from "@flowpilot/shared";
 
 /*
   Date helpers. "Today" always comes from the API's clock (GET /auth/me → now),
-  never from the browser, so the simulated clock moves the whole UI.
+  never from the browser, so the simulated clock moves the whole UI. Times are
+  shown in Indian Standard Time wherever the browser is.
 */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const d = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+// plain dates stay as they are; timestamps are shifted to IST and read with the UTC getters below
+const d = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : Date.parse(iso) + IST_OFFSET_MS);
 
 export function fmtDate(iso: string | null | undefined) {
   if (!iso) return "—";
@@ -29,9 +31,9 @@ export function fmtTime(iso: string) {
 
 export const fmtWeekday = (iso: string) => WEEKDAYS[d(iso).getUTCDay()];
 
-/** Whole calendar days from a to b. */
+/** Whole calendar days from a to b, on Indian dates. */
 export function daysBetween(a: string, b: string) {
-  return Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / DAY_MS);
+  return Math.round((Date.parse(istDate(b)) - Date.parse(istDate(a))) / DAY_MS);
 }
 
 export function addDays(iso: string, days: number) {

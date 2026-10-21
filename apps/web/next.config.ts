@@ -1,14 +1,18 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 /*
-  The browser only ever talks to /api/v1 on its own origin.
-  - In production, nginx sends /api to the NestJS API.
-  - In local dev, set API_PROXY_TARGET=http://localhost:4000 to forward to the real API.
-  - With neither, the temporary mock in app/api/v1 answers (see mock-api/).
+  The browser only ever talks to /api/v1 (and /socket.io) on its own origin.
+  - Behind nginx (Docker), nginx sends both to the NestJS API.
+  - Otherwise Next forwards them to API_PROXY_TARGET, which defaults to the
+    local API in development. Rewrites are fixed at build time.
 */
-const apiTarget = process.env.API_PROXY_TARGET;
+const apiTarget = process.env.API_PROXY_TARGET ?? (process.env.NODE_ENV === "production" ? undefined : "http://localhost:4000");
 
 const nextConfig: NextConfig = {
+  // the Docker image ships the standalone server (apps/web/Dockerfile sets NEXT_OUTPUT)
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  outputFileTracingRoot: path.join(process.cwd(), "../.."),
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@flowpilot/shared", "@flowpilot/workflow-config"],

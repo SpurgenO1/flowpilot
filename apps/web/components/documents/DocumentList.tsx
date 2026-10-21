@@ -1,11 +1,13 @@
 "use client";
 
-import { CheckIcon, FilePdfIcon, SparkleIcon } from "@phosphor-icons/react/dist/ssr";
-import { DOC_TYPE_LABEL, type DocumentRecord } from "@flowpilot/shared";
+import { ArrowSquareOutIcon, CheckIcon, FilePdfIcon, SparkleIcon } from "@phosphor-icons/react/dist/ssr";
+import { DOC_TYPE_LABEL, DocumentLink, OCR_ENGINE_LABEL, type DocumentRecord } from "@flowpilot/shared";
 import { useState } from "react";
+import { toast } from "sonner";
 import { LevelTag } from "@/components/paper/marks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { api, ApiError } from "@/lib/api";
 import { fmtDate, fmtShort, type Level } from "@/lib/format";
 import { useVerifyDocument } from "@/lib/hooks/actions";
 import { cn } from "@/lib/utils";
@@ -57,6 +59,35 @@ function VerifyForm({ doc }: { doc: DocumentRecord }) {
   );
 }
 
+/** Files are private in MinIO; this asks the API for a five-minute signed link and opens it. */
+function OpenFile({ doc }: { doc: DocumentRecord }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={async () => {
+        // open the tab inside the click so popup blockers allow it, then point it at the link
+        const tab = window.open("", "_blank");
+        setBusy(true);
+        try {
+          const { url } = await api(`/documents/${doc.id}/link`, { schema: DocumentLink });
+          if (tab) tab.location.href = url;
+          else window.location.assign(url);
+        } catch (e) {
+          tab?.close();
+          toast.error(e instanceof ApiError ? e.message : "Could not open the file");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <ArrowSquareOutIcon /> Open
+    </Button>
+  );
+}
+
 /** Documents on file. Officers confirm what OCR read before it counts. */
 export function DocumentList({ docs, canVerify }: { docs: DocumentRecord[]; canVerify: boolean }) {
   const [open, setOpen] = useState<string | null>(() => docs.find((d) => !d.verifiedAt && d.ocr)?.id ?? null);
@@ -83,6 +114,7 @@ export function DocumentList({ docs, canVerify }: { docs: DocumentRecord[]; canV
               ) : (
                 <span className="text-[12px] font-medium text-late-ink">Needs verification</span>
               )}
+              <OpenFile doc={d} />
               {d.ocr && (
                 <Button variant="ghost" size="sm" onClick={() => setOpen(isOpen ? null : d.id)} aria-expanded={isOpen}>
                   {isOpen ? "Hide" : "OCR"} {isOpen ? "▴" : "▾"}
@@ -92,7 +124,7 @@ export function DocumentList({ docs, canVerify }: { docs: DocumentRecord[]; canV
             {d.ocr && isOpen && (
               <div className="animate-rise mt-3 ml-8 rounded-[4px] border border-dashed border-rule-2 bg-sheet-2/70 p-3">
                 <div className="mb-1 flex items-center gap-1.5 text-[12px] text-ink-3">
-                  <SparkleIcon className="size-3.5" /> Read by OCR ({d.ocr.engine.toLowerCase()}). Extracted, needs verification.
+                  <SparkleIcon className="size-3.5" /> {OCR_ENGINE_LABEL[d.ocr.engine]}. Extracted, needs verification.
                 </div>
                 {!d.verifiedAt && canVerify ? (
                   <VerifyForm doc={d} />

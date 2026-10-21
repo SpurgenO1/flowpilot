@@ -6,6 +6,7 @@ import type {
   DocValidityStatus,
   EvcVisitStatus,
   NotificationChannel,
+  OcrEngine,
   Role,
   StageCode,
   UndertakingStatus,
@@ -95,6 +96,13 @@ export const DOC_TYPE_LABEL: Record<DocType, string> = {
   EVIDENCE: "Evidence",
   EVC_REPORT: "EVC visit report",
   OTHER: "Other document",
+};
+
+export const OCR_ENGINE_LABEL: Record<OcrEngine, string> = {
+  PADDLEOCR: "Read by OCR (PaddleOCR)",
+  TESSERACT: "Read by OCR (Tesseract)",
+  TEXT_LAYER: "Read from the file's own text",
+  MOCK: "Read by the offline reader",
 };
 
 export const CHANNEL_LABEL: Record<NotificationChannel, string> = {
