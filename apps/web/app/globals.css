@@ -1,0 +1,350 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* dark: utilities only apply under a .dark class, which FlowPilot never sets (light, paper UI) */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  FlowPilot design tokens.
+  The palette borrows from the physical file room: ivory noting sheets,
+  manila file covers, fountain-pen blue, and the red tape we are trying to cut.
+  Status colours (ok / watch / late / crit) were checked for colour-blind
+  separation against the sheet surface; never use them for anything but status.
+*/
+@theme {
+  --color-paper: #f3eee3;
+  --color-sheet: #fbf8f1;
+  --color-sheet-2: #f6f1e6;
+  --color-manila: #e8dcbf;
+  --color-manila-2: #dccda8;
+  --color-manila-ink: #6b5a33;
+
+  --color-ink: #1d1b17;
+  --color-ink-2: #4b473f;
+  --color-ink-3: #7d7769;
+  --color-pencil: #59606b;
+
+  --color-rule: #e2dacb;
+  --color-rule-2: #cec4ae;
+
+  --color-blue: #2b5c9e;
+  --color-blue-deep: #1c3e6b;
+  --color-blue-wash: #e6edf6;
+  --color-ochre: #b9822a;
+  --color-highlight: #f4d97a;
+
+  --color-tape: #b5302a;
+  --color-tape-wash: #f5e0d9;
+
+  --color-ok: #3b8654;
+  --color-ok-ink: #22603a;
+  --color-ok-wash: #e2eee3;
+  --color-watch: #cca914;
+  --color-watch-ink: #6a5600;
+  --color-watch-wash: #f4ebc6;
+  --color-late: #d35b2b;
+  --color-late-ink: #983812;
+  --color-late-wash: #f7e0d3;
+  --color-crit: #952039;
+  --color-crit-ink: #8a1c34;
+  --color-crit-wash: #f2dce0;
+
+  --shadow-paper: 0 1px 0 rgb(29 27 23 / 0.04), 0 2px 6px -3px rgb(29 27 23 / 0.1);
+  --shadow-lift: 0 1px 0 rgb(29 27 23 / 0.05), 0 18px 30px -18px rgb(29 27 23 / 0.35);
+
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* shadcn/ui tokens, mapped onto the paper palette so its primitives match the rest of the UI */
+:root {
+  --radius: 0.375rem;
+  --background: #f3eee3;
+  --foreground: #1d1b17;
+  --card: #fbf8f1;
+  --card-foreground: #1d1b17;
+  --popover: #fbf8f1;
+  --popover-foreground: #1d1b17;
+  --primary: #1d1b17;
+  --primary-foreground: #fbf8f1;
+  --secondary: #f6f1e6;
+  --secondary-foreground: #1d1b17;
+  --muted: #f6f1e6;
+  --muted-foreground: #7d7769;
+  --accent: #efe7d6;
+  --accent-foreground: #1d1b17;
+  --destructive: #b5302a;
+  --border: #e2dacb;
+  --input: #cec4ae;
+  --ring: #2b5c9e;
+  --chart-1: #2b5c9e;
+  --chart-2: #b9822a;
+  --chart-3: #3b8654;
+  --chart-4: #cca914;
+  --chart-5: #952039;
+  --sidebar: #e8dcbf;
+  --sidebar-foreground: #1d1b17;
+  --sidebar-primary: #1d1b17;
+  --sidebar-primary-foreground: #fbf8f1;
+  --sidebar-accent: #fbf8f1;
+  --sidebar-accent-foreground: #1d1b17;
+  --sidebar-border: #dccda8;
+  --sidebar-ring: #2b5c9e;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Mono", monospace;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-hand: var(--font-caveat), "Segoe Print", cursive;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss02";
+  }
+
+  /* a faint paper grain, so flat colour doesn't feel like a screen */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0.45;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    background: var(--color-highlight);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  .sheet {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-rule);
+    border-radius: 6px;
+    box-shadow: var(--shadow-paper);
+  }
+
+  .caps {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 50, "WONK" 0;
+    letter-spacing: -0.015em;
+  }
+
+  .hand {
+    font-family: var(--font-hand);
+    color: var(--color-pencil);
+    line-height: 1.05;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Rubber stamp. Set --stamp for the ink colour and --tilt for the angle. */
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.32em 0.7em 0.28em;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--stamp, var(--color-tape));
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+    transform: rotate(var(--tilt, -4deg));
+    mix-blend-mode: multiply;
+    opacity: 0.88;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+    -webkit-mask-size: 180px;
+    mask-size: 180px;
+  }
+
+  /* Government noting sheet: ruled lines and a red margin */
+  .ruled {
+    background-color: #fdfbf5;
+    background-image:
+      linear-gradient(to right, transparent 47px, rgb(181 48 42 / 0.35) 47px, rgb(181 48 42 / 0.35) 48px, transparent 48px),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(43 92 158 / 0.13) 31px, rgb(43 92 158 / 0.13) 32px);
+  }
+
+  .link-ink {
+    text-decoration: underline;
+    text-decoration-color: var(--color-rule-2);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color 160ms;
+  }
+  .link-ink:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* highlighter-pen emphasis, slightly uneven like a real marker */
+  .marker {
+    background-image: linear-gradient(
+      100deg,
+      transparent 0.4em,
+      rgb(244 217 122 / 0.85) 0.5em,
+      rgb(244 217 122 / 0.7) 92%,
+      transparent 97%
+    );
+    background-size: 100% 0.62em;
+    background-position: 0 88%;
+    background-repeat: no-repeat;
+    padding: 0 0.1em;
+    margin: 0 -0.1em;
+  }
+
+  .viz-tip {
+    pointer-events: none;
+    background: var(--color-ink);
+    color: var(--color-sheet);
+    border-radius: 5px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: var(--shadow-lift);
+    white-space: nowrap;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-rule-2) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(var(--tilt, -4deg));
+  }
+  60% {
+    opacity: 0.95;
+    transform: scale(0.96) rotate(var(--tilt, -4deg));
+  }
+  100% {
+    opacity: 0.88;
+    transform: scale(1) rotate(var(--tilt, -4deg));
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-rise {
+  animation: rise 520ms var(--ease-soft) both;
+}
+.animate-stamp {
+  animation: stamp-in 420ms var(--ease-soft) both;
+}

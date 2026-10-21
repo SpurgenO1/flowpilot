@@ -1,0 +1,50 @@
+[
+  {
+    "entityType": "STAGE",
+    "stageCode": null,
+    "label": "Application stage (due date = the stage's SLA days)",
+    "warnBeforeDays": [3],
+    "dueDays": null,
+    "escalationLevels": [
+      { "level": 1, "afterDays": 0, "notify": ["ASSIGNEE", "SUPERVISOR"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 2, "afterDays": 3, "notify": ["REGIONAL_OFFICER"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 3, "afterDays": 7, "notify": ["BUREAU_HEAD"], "channels": ["IN_APP", "EMAIL", "SMS"] }
+    ]
+  },
+  {
+    "entityType": "UNDERTAKING",
+    "stageCode": null,
+    "label": "Undertaking (due date = the date set in the decision)",
+    "warnBeforeDays": [7, 3],
+    "dueDays": null,
+    "escalationLevels": [
+      { "level": 1, "afterDays": 0, "notify": ["INSTITUTION", "ASSIGNEE"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 2, "afterDays": 3, "notify": ["REGIONAL_OFFICER"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 3, "afterDays": 7, "notify": ["BUREAU_HEAD"], "channels": ["IN_APP", "EMAIL", "SMS"] }
+    ]
+  },
+  {
+    "entityType": "DOCUMENT",
+    "stageCode": null,
+    "label": "Lease and document validity (due date = valid until)",
+    "warnBeforeDays": [90, 60, 30],
+    "dueDays": null,
+    "escalationLevels": [
+      { "level": 1, "afterDays": 0, "notify": ["INSTITUTION", "ASSIGNEE"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 2, "afterDays": 3, "notify": ["REGIONAL_OFFICER"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 3, "afterDays": 7, "notify": ["BUREAU_HEAD"], "channels": ["IN_APP", "EMAIL", "SMS"] }
+    ]
+  },
+  {
+    "entityType": "EVC_VISIT",
+    "stageCode": null,
+    "label": "EVC scheduling (due = days after the case joins the EVC queue)",
+    "warnBeforeDays": [3],
+    "dueDays": 10,
+    "escalationLevels": [
+      { "level": 1, "afterDays": 0, "notify": ["ASSIGNEE", "SUPERVISOR"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 2, "afterDays": 3, "notify": ["REGIONAL_OFFICER"], "channels": ["IN_APP", "EMAIL", "SMS"] },
+      { "level": 3, "afterDays": 7, "notify": ["BUREAU_HEAD"], "channels": ["IN_APP", "EMAIL", "SMS"] }
+    ]
+  }
+]

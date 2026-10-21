@@ -1,0 +1,156 @@
+"use client";
+
+import { CalendarPlusIcon, NotePencilIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
+import { EVC_LABEL, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
+import { useState } from "react";
+import { Avatar, LevelTag } from "@/components/paper/marks";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useNow } from "@/lib/auth";
+import { addDays, fmtDate, relDays, type Level } from "@/lib/format";
+import { useCompleteVisit, useScheduleEvc } from "@/lib/hooks/actions";
+import { useEvcMembers } from "@/lib/hooks/queries";
+import { cn } from "@/lib/utils";
+
+const STATUS_LEVEL: Record<EvcVisit["status"], Level> = { QUEUED: "watch", SCHEDULED: "ok", COMPLETED: "ok", OVERDUE: "crit" };
+
+const REC_LABEL: Record<EvcRecommendation, string> = {
+  RECOMMEND: "Recommend approval",
+  RECOMMEND_WITH_CONDITIONS: "Recommend with conditions",
+  NOT_RECOMMENDED: "Do not recommend",
+};
+
+export function ScheduleForm({ visit }: { visit: EvcVisit }) {
+  const now = useNow();
+  const schedule = useScheduleEvc(visit.applicationId);
+  const members = useEvcMembers();
+  const [date, setDate] = useState(addDays(now, 7));
+  const [panel, setPanel] = useState<string[]>([]);
+  const [extra, setExtra] = useState("");
+  const toggle = (name: string) => setPanel((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        schedule.mutate({ scheduledOn: date, members: panel });
+      }}
+    >
+      <div className="caps">Panel (at least three)</div>
+      <div className="flex flex-wrap gap-1.5">
+        {members.data?.map((m) => (
+          <button
+            type="button"
+            key={m.id}
+            onClick={() => toggle(m.name)}
+            aria-pressed={panel.includes(m.name)}
+            className={cn("rounded-full border px-2.5 py-1 text-[12px] transition-colors", panel.includes(m.name) ? "border-ink bg-ink text-sheet" : "border-rule-2 text-ink-2 hover:border-ink-3")}
+          >
+            {m.name}
+          </button>
+        ))}
+        {panel
+          .filter((p) => !members.data?.some((m) => m.name === p))
+          .map((p) => (
+            <span key={p} className="inline-flex items-center gap-1 rounded-full border border-ink bg-ink px-2.5 py-1 text-[12px] text-sheet">
+              {p}
+              <button type="button" onClick={() => toggle(p)} aria-label={`Remove ${p}`}>
+                <XIcon className="size-3" />
+              </button>
+            </span>
+          ))}
+      </div>
+      <div className="flex gap-2">
+        <Input placeholder="Add someone not in the list" value={extra} onChange={(e) => setExtra(e.target.value)} />
+        <Button type="button" variant="outline" disabled={extra.trim().length < 3} onClick={() => (toggle(extra.trim()), setExtra(""))}>
+          Add
+        </Button>
+      </div>
+      <label className="flex items-center gap-2 text-[13px] text-ink-2">
+        Visit on
+        <Input type="date" value={date} min={now.slice(0, 10)} onChange={(e) => setDate(e.target.value)} className="w-auto" />
+      </label>
+      <Button type="submit" className="w-full" disabled={panel.length < 3 || schedule.isPending}>
+        <CalendarPlusIcon /> Confirm visit and notify the panel
+      </Button>
+    </form>
+  );
+}
+
+export function ReportForm({ visit }: { visit: EvcVisit }) {
+  const complete = useCompleteVisit(visit.id);
+  const [rec, setRec] = useState<EvcRecommendation>("RECOMMEND");
+  const [summary, setSummary] = useState("");
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        complete.mutate({ recommendation: rec, summary });
+      }}
+    >
+      <Select value={rec} onValueChange={(v) => setRec(v as EvcRecommendation)}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(Object.keys(REC_LABEL) as EvcRecommendation[]).map((r) => (
+            <SelectItem key={r} value={r}>
+              {REC_LABEL[r]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Textarea rows={4} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What did the committee see? Labs, faculty, buildings, anything missing." />
+      <Button type="submit" className="w-full" disabled={summary.trim().length < 20 || complete.isPending}>
+        <NotePencilIcon /> File the visit report
+      </Button>
+    </form>
+  );
+}
+
+/** The EVC part of a case: queue → scheduled → report filed. */
+export function EvcPanel({ visit, canSchedule, canReport }: { visit: EvcVisit; canSchedule: boolean; canReport: boolean }) {
+  const now = useNow();
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+        <LevelTag level={STATUS_LEVEL[visit.status]}>{EVC_LABEL[visit.status]}</LevelTag>
+        <span className="text-ink-2">
+          In queue since <b className="text-ink">{fmtDate(visit.queuedAt)}</b>
+        </span>
+        {visit.status !== "COMPLETED" && !visit.scheduledOn && (
+          <span className={cn(visit.dueBy < now ? "text-crit-ink" : "text-ink-2")}>
+            schedule by {fmtDate(visit.dueBy)} ({relDays(visit.dueBy, now)})
+          </span>
+        )}
+        {visit.scheduledOn && (
+          <span className="text-ink-2">
+            Visit <b className="text-ink">{fmtDate(visit.scheduledOn)}</b> ({relDays(visit.scheduledOn, now)})
+          </span>
+        )}
+      </div>
+      {visit.members.length > 0 && (
+        <div className="flex items-center gap-2">
+          <UsersThreeIcon className="size-4 text-ink-3" />
+          <div className="flex -space-x-1.5">
+            {visit.members.map((m) => (
+              <Avatar key={m} name={m} size={24} className="ring-2 ring-sheet" />
+            ))}
+          </div>
+          <span className="text-[12px] text-ink-2">{visit.members.join(", ")}</span>
+        </div>
+      )}
+      {visit.report && (
+        <blockquote className="rounded-[4px] border-l-[3px] border-blue bg-blue-wash/50 px-4 py-3 text-[14px]">
+          <div className="caps mb-1 !text-blue-deep">{REC_LABEL[visit.report.recommendation]}</div>
+          <p className="text-ink">{visit.report.summary}</p>
+        </blockquote>
+      )}
+      {canSchedule && <ScheduleForm visit={visit} />}
+      {canReport && (visit.scheduledOn && visit.scheduledOn > now.slice(0, 10) ? <p className="text-[13px] text-ink-3">You can file the report once the visit has happened.</p> : <ReportForm visit={visit} />)}
+    </div>
+  );
+}

@@ -1,0 +1,36 @@
+[
+  {
+    "code": "ONLY_SCRUTINY",
+    "name": "Only Scrutiny",
+    "stages": [
+      { "code": "SCRUTINY", "sequence": 1, "slaDays": 15, "assigneeRole": "SCRUTINY_OFFICER", "canReturn": true, "humanOnly": false },
+      { "code": "DECISION", "sequence": 2, "slaDays": 7, "assigneeRole": "BUREAU_HEAD", "canReturn": false, "humanOnly": true }
+    ]
+  },
+  {
+    "code": "SCRUTINY_EVC",
+    "name": "Scrutiny + EVC",
+    "stages": [
+      { "code": "SCRUTINY", "sequence": 1, "slaDays": 15, "assigneeRole": "SCRUTINY_OFFICER", "canReturn": true, "humanOnly": false },
+      { "code": "EVC", "sequence": 2, "slaDays": 30, "assigneeRole": "REGIONAL_OFFICER", "canReturn": true, "humanOnly": false },
+      { "code": "DECISION", "sequence": 3, "slaDays": 7, "assigneeRole": "BUREAU_HEAD", "canReturn": false, "humanOnly": true }
+    ]
+  },
+  {
+    "code": "EVC_SAC_SHC",
+    "name": "EVC + SAC/SHC",
+    "stages": [
+      { "code": "EVC", "sequence": 1, "slaDays": 30, "assigneeRole": "REGIONAL_OFFICER", "canReturn": true, "humanOnly": false },
+      { "code": "SAC_SHC", "sequence": 2, "slaDays": 21, "assigneeRole": "COMMITTEE_MEMBER", "canReturn": true, "humanOnly": false },
+      { "code": "DECISION", "sequence": 3, "slaDays": 7, "assigneeRole": "BUREAU_HEAD", "canReturn": false, "humanOnly": true }
+    ]
+  },
+  {
+    "code": "ONLY_EVC",
+    "name": "Only EVC",
+    "stages": [
+      { "code": "EVC", "sequence": 1, "slaDays": 30, "assigneeRole": "REGIONAL_OFFICER", "canReturn": true, "humanOnly": false },
+      { "code": "DECISION", "sequence": 2, "slaDays": 7, "assigneeRole": "BUREAU_HEAD", "canReturn": false, "humanOnly": true }
+    ]
+  }
+]

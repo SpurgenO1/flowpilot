@@ -1,0 +1,11 @@
+[
+  { "name": "Extension of Approval", "route": "ONLY_SCRUTINY" },
+  { "name": "Change of Name", "route": "ONLY_SCRUTINY" },
+  { "name": "Closure of Course", "route": "ONLY_SCRUTINY" },
+  { "name": "New Institution", "route": "SCRUTINY_EVC" },
+  { "name": "Increase in Intake", "route": "SCRUTINY_EVC" },
+  { "name": "Change of Site", "route": "SCRUTINY_EVC" },
+  { "name": "Additional Course", "route": "ONLY_EVC" },
+  { "name": "Restoration of Intake", "route": "EVC_SAC_SHC" },
+  { "name": "Appeal after Deficiency", "route": "EVC_SAC_SHC" }
+]

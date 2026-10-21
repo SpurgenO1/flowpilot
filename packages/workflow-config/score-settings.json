@@ -1,0 +1,15 @@
+[
+  { "key": "risk.weight.ageing", "value": 40, "label": "Days in stage ÷ SLA days (capped at 1)", "group": "RISK" },
+  { "key": "risk.weight.workload", "value": 20, "label": "Officer's open cases ÷ team average (capped at 1)", "group": "RISK" },
+  { "key": "risk.weight.blocker", "value": 20, "label": "Any open blocker", "group": "RISK" },
+  { "key": "risk.weight.region", "value": 20, "label": "Region's average delay ratio (capped at 1)", "group": "RISK" },
+  { "key": "risk.band.high", "value": 70, "label": "High risk from", "group": "RISK" },
+  { "key": "risk.band.medium", "value": 40, "label": "Medium risk from", "group": "RISK" },
+  { "key": "compliance.start", "value": 100, "label": "Every institution starts at", "group": "COMPLIANCE" },
+  { "key": "compliance.deduct.overdueUndertaking", "value": 10, "label": "Deduction per overdue undertaking", "group": "COMPLIANCE" },
+  { "key": "compliance.deduct.expiredDocument", "value": 15, "label": "Deduction per expired document", "group": "COMPLIANCE" },
+  { "key": "compliance.deduct.lateSubmission", "value": 5, "label": "Deduction per late submission (last 12 months)", "group": "COMPLIANCE" },
+  { "key": "compliance.rag.green", "value": 80, "label": "Green from", "group": "COMPLIANCE" },
+  { "key": "compliance.rag.amber", "value": 50, "label": "Amber from", "group": "COMPLIANCE" },
+  { "key": "clock_offset_days", "value": 0, "label": "Simulated clock offset (days)", "group": "CLOCK" }
+]

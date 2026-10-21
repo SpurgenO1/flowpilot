@@ -1,0 +1,22 @@
+{
+  "name": "@flowpilot/workflow-config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Default APH route templates, application types, SLA rules and score settings. The seed loads these; admins edit them afterwards.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flowpilot/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}
