@@ -15,11 +15,12 @@ FastAPI. Called only by `apps/api`, never by the browser. Everything it returns 
 
 ## Run locally
 
+From the repo root (works on Windows, macOS and Linux; needs Python 3.10+, 3.12 recommended):
+
 ```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt     # macOS/Linux: .venv/bin/python
-.venv/Scripts/python -m uvicorn app.main:app --port 8000
-.venv/Scripts/python -m pytest
+pnpm ai:setup     # creates apps/ai-service/.venv and installs requirements
+pnpm dev:ai       # http://localhost:8000, docs at /ai/docs, reloads on save
+pnpm test:ai
 ```
 
 Tesseract is optional locally (install it and put `tesseract` on PATH to read scans). The Docker image includes it.

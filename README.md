@@ -29,24 +29,27 @@ docker compose -f infra/docker-compose.yml up -d --build
 | http://localhost:8025 | Mailpit: every email and SMS FlowPilot sends lands here |
 | http://localhost:9001 | MinIO console (documents bucket) |
 
-On first start the API runs the migrations and seeds the demo world (about 10 seconds). Case summaries use Claude when `ANTHROPIC_API_KEY` is set in your shell or in `infra/.env`; without it the AI service serves the cached summary and labels it as such.
+On first start the API runs the migrations and seeds the demo world (about 10 seconds). Settings such as the Claude key go in `infra/.env` (copy `infra/.env.example`; git ignores it). Case summaries use Claude when `ANTHROPIC_API_KEY` is set; without it the AI service serves the cached summary and labels it as such.
 
 PostgreSQL is published on host port **5433** (not 5432), so it does not clash with a PostgreSQL already installed on the machine. Change it with `POSTGRES_HOST_PORT`.
 
 ## Run for development
 
+**Team members: start with [CONTRIBUTING.md](CONTRIBUTING.md)** (tools to install, daily commands, who works where, how we share code).
+
+Short version, with Docker Desktop running:
+
 ```bash
-pnpm install
-docker compose -f infra/docker-compose.yml up -d postgres redis minio mailpit   # backing services only
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env.local
-pnpm --filter @flowpilot/api db:migrate
-pnpm --filter @flowpilot/api build && pnpm --filter @flowpilot/api db:seed
-pnpm dev                                         # web on :3000, API on :4000
-pnpm --filter @flowpilot/api dev:worker          # second terminal: deadline job, email/SMS delivery
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # Windows, once
+bash scripts/setup.sh                                         # macOS / Linux, once
+
+pnpm services:up      # database, Redis, MinIO, Mailpit
+pnpm dev              # web on :3000, API on :4000
+pnpm dev:worker       # second terminal: deadline job, email/SMS delivery
+pnpm dev:ai           # optional: OCR and case summaries on :8000
 ```
 
-The AI service is optional in development; the API falls back to its offline reader if it is not running. To run it: see [`apps/ai-service/README.md`](apps/ai-service/README.md).
+The AI service is optional in development; the API falls back to its offline reader if it is not running.
 
 ## Demo accounts
 
@@ -67,11 +70,13 @@ The demo data follows the blueprint's seed plan: 3 regions, 12 institutions (gre
 ## Tests
 
 ```bash
-pnpm --filter @flowpilot/api test        # unit: scoring formulas, blocker rules, audit chain, offline OCR
-pnpm --filter @flowpilot/api test:e2e    # the nine demo steps against a running API (rebuilds the demo data)
-cd apps/ai-service && .venv/Scripts/python -m pytest     # date reading, OCR fields, Claude summary + fallback
+pnpm test             # unit: scoring formulas, blocker rules, audit chain, offline OCR
+pnpm test:ai          # AI service: date reading, OCR fields, Claude summary + fallback
+pnpm test:e2e         # the nine demo steps against a running API (rebuilds the demo data)
 pnpm typecheck && pnpm lint
 ```
+
+GitHub runs typecheck, lint and both unit test suites on every pull request (`.github/workflows/ci.yml`).
 
 ## Ground rules (from the blueprint)
 

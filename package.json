@@ -2,12 +2,27 @@
   "name": "flowpilot",
   "private": true,
   "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:web": "pnpm --filter @flowpilot/web dev",
+    "dev:worker": "pnpm --filter @flowpilot/api dev:worker",
+    "dev:ai": "node scripts/ai.mjs dev",
     "build": "turbo run build",
-    "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "dev:web": "pnpm --filter @flowpilot/web dev"
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @flowpilot/api test:e2e",
+    "test:ai": "node scripts/ai.mjs test",
+    "ai:setup": "node scripts/ai.mjs setup",
+    "services:up": "docker compose -f infra/docker-compose.yml up -d --wait postgres redis minio mailpit",
+    "stack:up": "docker compose -f infra/docker-compose.yml up -d --build",
+    "stack:down": "docker compose -f infra/docker-compose.yml down",
+    "stack:logs": "docker compose -f infra/docker-compose.yml logs -f --tail 100",
+    "db:migrate": "pnpm --filter @flowpilot/api db:migrate",
+    "db:seed": "pnpm --filter @flowpilot/api build && pnpm --filter @flowpilot/api db:seed"
   },
   "devDependencies": {
     "turbo": "^2.11.10",

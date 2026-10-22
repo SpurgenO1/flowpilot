@@ -1,0 +1,7 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "files.eol": "\n",
+  "python.defaultInterpreterPath": "apps/ai-service/.venv",
+  "search.exclude": { "**/.next": true, "**/dist": true, "**/.turbo": true, "**/.venv": true }
+}
