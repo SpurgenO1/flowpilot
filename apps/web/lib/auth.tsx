@@ -25,7 +25,8 @@ export const DEMO_ACCOUNTS: { role: Role; email: string; name: string; title: st
   { role: "ADMIN", email: "admin@aicte.demo", name: "Vikram Sethi", title: "Workflow Administrator" },
 ];
 
-export const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
+/** Every seeded demo account uses this password (DEMO_PASSWORD in apps/api). All accounts are fictional. */
+export const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "FlowPilot@2026";
 
 interface AuthState {
   me: Me | undefined;

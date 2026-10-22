@@ -48,7 +48,10 @@ export function LoginForm() {
               <button
                 type="button"
                 key={a.email}
-                onClick={() => setEmail(a.email)}
+                onClick={() => {
+                  setEmail(a.email);
+                  setPassword(DEMO_PASSWORD);
+                }}
                 aria-pressed={on}
                 className={cn(
                   "flex items-center gap-3 rounded-[5px] border p-2.5 text-left transition-all",
@@ -82,7 +85,9 @@ export function LoginForm() {
       <Button type="submit" size="lg" className="mt-6 w-full" disabled={busy}>
         {busy ? "Opening your desk…" : "Sign in"} {!busy && <ArrowRightIcon weight="bold" />}
       </Button>
-      <p className="mt-3 text-center text-[12px] text-ink-3">The demo password is shared within the team. Access token in memory, refresh token in an httpOnly cookie.</p>
+      <p className="mt-3 text-center text-[12px] text-ink-3">
+        Every demo account uses the password <span className="font-mono text-ink-2">{DEMO_PASSWORD}</span>. It is already filled in: pick a role and sign in.
+      </p>
     </form>
   );
 }
