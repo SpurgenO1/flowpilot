@@ -8,6 +8,7 @@ import type { z } from "zod";
 */
 
 const BASE = "/api/v1";
+const SERVER_DOWN = "The FlowPilot server isn't answering. Check that the API is running (pnpm dev), then try again.";
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
@@ -75,14 +76,17 @@ export async function api<S extends z.ZodType | undefined = undefined>(
       body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     });
 
-  let res = await send();
-  if (res.status === 401 && !path.startsWith("/auth/") && (await refreshSession())) res = await send();
+  let res = await send().catch(() => null);
+  if (res?.status === 401 && !path.startsWith("/auth/") && (await refreshSession())) res = await send().catch(() => null);
+  if (!res) throw new ApiError(0, SERVER_DOWN, "UNREACHABLE");
 
   if (!res.ok) {
     const raw = await res.json().catch(() => null);
     const parsed = ApiErrorBody.safeParse(raw);
     const err = parsed.success ? parsed.data : null;
-    throw new ApiError(res.status, err?.message ?? `Request failed (${res.status})`, err?.code, err?.details);
+    // a 5xx without the API's error body came from the proxy in front of it: the API itself is not answering
+    const fallback = res.status >= 500 ? SERVER_DOWN : `Request failed (${res.status})`;
+    throw new ApiError(res.status, err?.message ?? fallback, err?.code ?? (res.status >= 500 ? "UNREACHABLE" : undefined), err?.details);
   }
   const data = await res.json();
   if (!opts.schema) return data;
