@@ -13,7 +13,11 @@ import { config } from "../../config";
 export class RealtimeService implements OnModuleDestroy {
   private readonly log = new Logger("Realtime");
   private readonly redis = new IORedis(config.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false });
-  private readonly emitter = new Emitter(this.redis);
+  // the emitter fires publish() without awaiting it; catch here so Redis being down never crashes the process
+  private readonly emitter = new Emitter({
+    publish: (channel: string, message: string | Buffer) =>
+      this.redis.publish(channel, message).catch((e: Error) => this.log.warn(`publish failed: ${e.message}`)),
+  });
 
   constructor() {
     this.redis.on("error", (e) => this.log.warn(`Redis: ${e.message}`));

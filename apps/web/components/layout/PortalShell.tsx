@@ -20,21 +20,23 @@ import {
 import { Input } from "@/components/ui/input";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, useAuth } from "@/lib/auth";
 import { fmtDate, fmtWeekday } from "@/lib/format";
-import { useApplications } from "@/lib/hooks/queries";
+import { useApplications, useNavCounts } from "@/lib/hooks/queries";
 import { cn } from "@/lib/utils";
 import { CASE_BASE, NAV, PORTAL_TITLE, type Portal } from "./nav";
 
 function NavLinks({ portal, active, onNavigate }: { portal: Portal; active: string | null; onNavigate?: () => void }) {
   const { me } = useAuth();
   const items = NAV[portal].filter((i) => !i.roles || (me && i.roles.includes(me.user.role)));
+  const counts = useNavCounts(items.flatMap((i) => (i.badge ? [i.badge] : [])));
   // the most specific matching link is the active one
   const current = items
     .filter((i) => active === i.href || active?.startsWith(`${i.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <ul className="space-y-0.5">
-      {items.map(({ href, label, Icon }) => {
+      {items.map(({ href, label, Icon, badge }) => {
         const on = href === current;
+        const count = badge ? counts[badge] : undefined;
         return (
           <li key={href}>
             <Link
@@ -49,6 +51,11 @@ function NavLinks({ portal, active, onNavigate }: { portal: Portal; active: stri
               {on && <span aria-hidden className="absolute top-2 bottom-2 -left-[13px] w-[3px] rounded-r bg-tape" />}
               <Icon weight={on ? "bold" : "regular"} className="size-[18px] shrink-0" />
               <span className="truncate">{label}</span>
+              {!!count && (
+                <span className="ml-auto min-w-5 rounded-full bg-tape px-1.5 text-center font-mono text-[11px] leading-5 font-semibold text-white" aria-label={`${count} waiting`}>
+                  {count}
+                </span>
+              )}
             </Link>
           </li>
         );

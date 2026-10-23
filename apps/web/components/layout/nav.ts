@@ -27,7 +27,12 @@ export interface NavItem {
   Icon: typeof SquaresFourIcon;
   /** Only show to these roles (the EVC portal is shared by regional officers and EVC members). */
   roles?: Role[];
+  /** Show how many items in this list are waiting on the user. */
+  badge?: NavBadge;
 }
+
+/** Sidebar counts of work waiting on the user (computed in useNavCounts). */
+export type NavBadge = "verify" | "undertakings" | "decisions" | "escalations";
 
 export const PORTAL_TITLE: Record<Portal, string> = {
   institution: "Institution portal",
@@ -43,19 +48,19 @@ export const NAV: Record<Portal, NavItem[]> = {
   institution: [
     { href: "/institution", label: "What AICTE needs", Icon: SquaresFourIcon },
     { href: "/institution/applications", label: "My applications", Icon: FilesIcon },
-    { href: "/institution/undertakings", label: "Undertakings", Icon: HandshakeIcon },
+    { href: "/institution/undertakings", label: "Undertakings", Icon: HandshakeIcon, badge: "undertakings" },
     { href: "/institution/documents", label: "Documents", Icon: FileTextIcon },
   ],
   officer: [
     { href: "/officer", label: "My queue", Icon: TrayIcon },
-    { href: "/officer/verifications", label: "To verify", Icon: SealCheckIcon },
+    { href: "/officer/verifications", label: "To verify", Icon: SealCheckIcon, badge: "verify" },
     { href: "/officer/applications", label: "Region's files", Icon: FilesIcon },
   ],
   regional: [
     { href: "/regional", label: "Region dashboard", Icon: SquaresFourIcon },
     { href: "/regional/applications", label: "Applications", Icon: FilesIcon },
     { href: "/evc", label: "EVC scheduling", Icon: CalendarCheckIcon },
-    { href: "/regional/escalations", label: "Escalations", Icon: SirenIcon },
+    { href: "/regional/escalations", label: "Escalations", Icon: SirenIcon, badge: "escalations" },
     { href: "/regional/compliance", label: "Compliance", Icon: SealCheckIcon },
     { href: "/regional/reports", label: "Reports", Icon: ChartLineUpIcon },
   ],
@@ -66,9 +71,9 @@ export const NAV: Record<Portal, NavItem[]> = {
   committee: [{ href: "/committee", label: "Hearings", Icon: GavelIcon }],
   bureau: [
     { href: "/bureau", label: "National dashboard", Icon: SquaresFourIcon },
-    { href: "/bureau/decisions", label: "Decisions", Icon: GavelIcon },
+    { href: "/bureau/decisions", label: "Decisions", Icon: GavelIcon, badge: "decisions" },
     { href: "/bureau/applications", label: "All applications", Icon: FilesIcon },
-    { href: "/bureau/escalations", label: "Escalations", Icon: SirenIcon },
+    { href: "/bureau/escalations", label: "Escalations", Icon: SirenIcon, badge: "escalations" },
     { href: "/bureau/compliance", label: "Compliance", Icon: SealCheckIcon },
     { href: "/bureau/reports", label: "Reports", Icon: ChartLineUpIcon },
     { href: "/bureau/audit", label: "Audit trail", Icon: ShieldCheckIcon },

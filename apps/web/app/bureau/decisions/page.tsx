@@ -8,12 +8,12 @@ import { Empty, LevelTag, Loading, PageHeader } from "@/components/paper/marks";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/lib/auth";
 import { ageingLevel, fmtShort, relDays } from "@/lib/format";
-import { useApplications } from "@/lib/hooks/queries";
+import { DECISIONS_QUERY, useApplications } from "@/lib/hooks/queries";
 
 /** Everything waiting for the competent authority. Approve, approve with conditions, or reject. */
 export default function Decisions() {
   const now = useNow();
-  const { data, isLoading } = useApplications({ status: "DECISION_PENDING", sort: "due" });
+  const { data, isLoading } = useApplications(DECISIONS_QUERY);
   return (
     <div>
       <PageHeader

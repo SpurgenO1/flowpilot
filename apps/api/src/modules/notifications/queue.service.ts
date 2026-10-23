@@ -21,8 +21,17 @@ export class QueueService implements OnModuleDestroy {
     this.connection.on("error", (e) => this.log.warn(`Redis: ${e.message}`));
   }
 
+  /** BullMQ waits for a ready connection before every call, so with Redis down a queue call would hang forever. */
+  private get redisUp() {
+    return this.connection.status === "ready";
+  }
+
   async enqueueDeliveries(ids: string[]) {
     if (!ids.length) return;
+    if (!this.redisUp) {
+      this.log.warn(`Redis is down: ${ids.length} deliveries not queued`);
+      return;
+    }
     try {
       await this.notifications.addBulk(
         ids.map((id) => ({
@@ -38,6 +47,7 @@ export class QueueService implements OnModuleDestroy {
 
   /** Ask the worker to run the deadline job now and wait for its report. Returns null if no worker is listening. */
   async runDeadlineScanOnWorker(timeoutMs = 60_000): Promise<DeadlineJobReport | null> {
+    if (!this.redisUp) return null;
     try {
       if ((await this.deadlines.getWorkersCount()) === 0) return null;
       this.events ??= new QueueEvents(QUEUE_DEADLINES, { connection: new IORedis(config.redisUrl, { maxRetriesPerRequest: null }) });
@@ -86,7 +96,7 @@ export class QueueService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await Promise.allSettled([this.deadlines.close(), this.notifications.close(), this.events?.close()]);
+    if (this.redisUp) await Promise.allSettled([this.deadlines.close(), this.notifications.close(), this.events?.close()]);
     this.connection.disconnect();
   }
 }

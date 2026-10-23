@@ -25,6 +25,7 @@ import {
 } from "@flowpilot/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import type { NavBadge } from "@/components/layout/nav";
 import { api } from "../api";
 
 /*
@@ -48,12 +49,16 @@ export interface ApplicationListParams {
   limit?: number;
 }
 
-export const useApplications = (q: ApplicationListParams = {}) =>
+export const useApplications = (q: ApplicationListParams = {}, enabled = true) =>
   useQuery({
     queryKey: ["applications", q],
     queryFn: () => api("/applications", { schema: pageOf(ApplicationSummary), query: { ...q, limit: q.limit ?? 100 } }),
     placeholderData: keepPreviousData,
+    enabled,
   });
+
+/** Files waiting for the Bureau Head's decision (the Decisions page and its sidebar count). */
+export const DECISIONS_QUERY: ApplicationListParams = { status: "DECISION_PENDING", sort: "due" };
 
 export const useApplication = (id: string) =>
   useQuery({ queryKey: ["applications", "detail", id], queryFn: () => api(`/applications/${id}`, { schema: ApplicationDetail }) });
@@ -71,10 +76,17 @@ export const useEvcMembers = (enabled = true) =>
     staleTime: 300_000,
   });
 
-export const useUndertakings = (q: { status?: string; due?: "overdue" | "soon" } = {}) =>
-  useQuery({ queryKey: ["undertakings", q], queryFn: () => api("/undertakings", { schema: z.array(Undertaking), query: q }) });
+export const useUndertakings = (q: { status?: string; due?: "overdue" | "soon" } = {}, enabled = true) =>
+  useQuery({ queryKey: ["undertakings", q], queryFn: () => api("/undertakings", { schema: z.array(Undertaking), query: q }), enabled });
 
-export const useDocuments = () => useQuery({ queryKey: ["documents"], queryFn: () => api("/documents", { schema: z.array(DocumentRecord) }) });
+export const useDocuments = (enabled = true) =>
+  useQuery({ queryKey: ["documents"], queryFn: () => api("/documents", { schema: z.array(DocumentRecord) }), enabled });
+
+/** A document the OCR read that no official has confirmed yet (the "To verify" list). */
+export const needsVerification = (d: DocumentRecord) => !d.verifiedAt && !!d.ocr;
+
+/** An undertaking the institution still has to act on within 30 days (its home page and sidebar). */
+export const isOpenUndertaking = (u: Undertaking) => ["PENDING", "OVERDUE", "REJECTED"].includes(u.status) && u.daysToDue <= 30;
 
 export const useExpiring = (days = 90) =>
   useQuery({ queryKey: ["documents", "expiring", days], queryFn: () => api("/documents/expiring", { schema: z.array(DocumentRecord), query: { days } }) });
@@ -84,6 +96,25 @@ export const useInstitutions = () => useQuery({ queryKey: ["institutions"], quer
 export const useSummary = () =>
   useQuery({ queryKey: ["dashboard", "summary"], queryFn: () => api("/dashboard/summary", { schema: DashboardSummary }), refetchInterval: POLL });
 
+/**
+ * Sidebar counts: how many items in a list wait on the user. Uses the same query keys as the
+ * pages, so a page and its sidebar count share one request and always agree.
+ */
+export function useNavCounts(badges: NavBadge[]): Partial<Record<NavBadge, number>> {
+  const wants = (b: NavBadge) => badges.includes(b);
+  const evidence = useUndertakings({ status: "EVIDENCE_SUBMITTED" }, wants("verify")).data;
+  const docs = useDocuments(wants("verify")).data;
+  const undertakings = useUndertakings({}, wants("undertakings")).data;
+  const decisions = useApplications(DECISIONS_QUERY, wants("decisions")).data;
+  const escalations = useEscalations(wants("escalations")).data;
+  return {
+    verify: evidence && docs ? evidence.length + docs.filter(needsVerification).length : undefined,
+    undertakings: undertakings?.filter(isOpenUndertaking).length,
+    decisions: decisions?.total,
+    escalations: escalations?.length,
+  };
+}
+
 export const usePendency = () => useQuery({ queryKey: ["dashboard", "pendency"], queryFn: () => api("/dashboard/pendency", { schema: Pendency }) });
 
 export const useWorkload = (enabled = true) =>
@@ -92,7 +123,8 @@ export const useWorkload = (enabled = true) =>
 export const useNotifications = () =>
   useQuery({ queryKey: ["notifications"], queryFn: () => api("/notifications", { schema: NotificationsResponse }), refetchInterval: POLL });
 
-export const useEscalations = () => useQuery({ queryKey: ["escalations"], queryFn: () => api("/escalations", { schema: z.array(Escalation) }) });
+export const useEscalations = (enabled = true) =>
+  useQuery({ queryKey: ["escalations"], queryFn: () => api("/escalations", { schema: z.array(Escalation) }), enabled });
 
 export const useAudit = (entityId?: string, limit = 200) =>
   useQuery({ queryKey: ["audit", entityId ?? "all", limit], queryFn: () => api("/audit", { schema: z.array(AuditEntry), query: { entityId, limit } }) });

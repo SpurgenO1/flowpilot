@@ -4,13 +4,13 @@ import { DocumentList } from "@/components/documents/DocumentList";
 import { DashboardSection } from "@/components/dashboard/panels";
 import { Empty, Loading, PageHeader } from "@/components/paper/marks";
 import { UndertakingList } from "@/components/undertakings/UndertakingList";
-import { useDocuments, useUndertakings } from "@/lib/hooks/queries";
+import { needsVerification, useDocuments, useUndertakings } from "@/lib/hooks/queries";
 
 /** Evidence and OCR'd documents waiting for an official's confirmation. */
 export default function Verifications() {
   const undertakings = useUndertakings({ status: "EVIDENCE_SUBMITTED" });
   const documents = useDocuments();
-  const pendingDocs = (documents.data ?? []).filter((d) => !d.verifiedAt && d.ocr);
+  const pendingDocs = (documents.data ?? []).filter(needsVerification);
   return (
     <div className="space-y-10">
       <PageHeader

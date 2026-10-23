@@ -10,7 +10,7 @@ import { UndertakingList } from "@/components/undertakings/UndertakingList";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import { fmtDate, fmtShort } from "@/lib/format";
-import { useApplications, useDocuments, useInstitutions, useNotifications, useUndertakings } from "@/lib/hooks/queries";
+import { isOpenUndertaking, useApplications, useDocuments, useInstitutions, useNotifications, useUndertakings } from "@/lib/hooks/queries";
 
 /** "What AICTE needs from you": every open item where the institution holds the pen. */
 export default function InstitutionHome() {
@@ -23,7 +23,7 @@ export default function InstitutionHome() {
 
   const active = (apps.data?.items ?? []).filter((a) => ["IN_STAGE", "RETURNED", "DECISION_PENDING"].includes(a.status));
   const returned = active.filter((a) => a.status === "RETURNED");
-  const openUndertakings = (undertakings.data ?? []).filter((u) => ["PENDING", "OVERDUE", "REJECTED"].includes(u.status) && u.daysToDue <= 30);
+  const openUndertakings = (undertakings.data ?? []).filter(isOpenUndertaking);
   const expiring = (docs.data ?? []).filter((d) => d.verifiedAt && d.validity && d.validity.status !== "RENEWED" && (d.validity.daysLeft ?? 999) <= 90);
   const pending = (docs.data ?? []).filter((d) => !d.verifiedAt && d.validity?.renewsDocumentId);
   // one line per message, listing every channel it went out on

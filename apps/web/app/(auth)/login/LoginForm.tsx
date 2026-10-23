@@ -22,25 +22,29 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const check = LoginBody.safeParse({ email, password });
 
+  const signIn = async (address: string, secret: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const user = await login(address, secret);
+      const next = params.get("next");
+      router.push(next && PORTAL_ACCESS[user.role].some((p) => next.startsWith(p)) ? next : PORTAL[user.role]);
+    } catch (err) {
+      setError((err as ApiError).message);
+      setBusy(false);
+    }
+  };
+
   return (
     <form
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
         if (!check.success) return setError(check.error.issues[0]?.message ?? "Check the form");
-        setBusy(true);
-        setError(null);
-        try {
-          const user = await login(email, password);
-          const next = params.get("next");
-          router.push(next && PORTAL_ACCESS[user.role].some((p) => next.startsWith(p)) ? next : PORTAL[user.role]);
-        } catch (err) {
-          setError((err as ApiError).message);
-          setBusy(false);
-        }
+        void signIn(email, password);
       }}
     >
-      <fieldset>
-        <legend className="caps mb-3">Demo accounts · one per role</legend>
+      <fieldset disabled={busy}>
+        <legend className="caps mb-3">Demo accounts · click one to sign in</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {DEMO_ACCOUNTS.map((a) => {
             const on = email === a.email;
@@ -51,20 +55,25 @@ export function LoginForm() {
                 onClick={() => {
                   setEmail(a.email);
                   setPassword(DEMO_PASSWORD);
+                  void signIn(a.email, DEMO_PASSWORD);
                 }}
                 aria-pressed={on}
                 className={cn(
-                  "flex items-center gap-3 rounded-[5px] border p-2.5 text-left transition-all",
-                  on ? "border-ink bg-sheet shadow-paper" : "border-rule hover:border-rule-2",
+                  "group flex items-center gap-3 rounded-[5px] border p-2.5 text-left transition-all disabled:cursor-wait",
+                  on ? "border-ink bg-sheet shadow-paper" : "border-rule hover:border-ink hover:bg-sheet",
                   a.role === "ADMIN" && "sm:col-span-2",
                 )}
               >
                 <Avatar name={a.name} size={30} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-[13px] font-medium text-ink">{a.title}</span>
-                  <span className="block truncate text-[12px] text-ink-3">{a.name}</span>
+                  <span className="block truncate text-[12px] text-ink-3">{on && busy ? "Opening the desk…" : a.name}</span>
                 </span>
-                {on && <CheckIcon weight="bold" className="size-4 shrink-0" />}
+                {on && !busy ? (
+                  <CheckIcon weight="bold" className="size-4 shrink-0" />
+                ) : (
+                  <ArrowRightIcon weight="bold" className="size-4 shrink-0 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                )}
               </button>
             );
           })}
@@ -86,7 +95,7 @@ export function LoginForm() {
         {busy ? "Opening your desk…" : "Sign in"} {!busy && <ArrowRightIcon weight="bold" />}
       </Button>
       <p className="mt-3 text-center text-[12px] text-ink-3">
-        Every demo account uses the password <span className="font-mono text-ink-2">{DEMO_PASSWORD}</span>. It is already filled in: pick a role and sign in.
+        Every demo account uses the password <span className="font-mono text-ink-2">{DEMO_PASSWORD}</span>. Click a role above, or type an email and sign in.
       </p>
     </form>
   );

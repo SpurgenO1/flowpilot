@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   cacheComponents: true,
   partialPrefetching: true,
+  // Portal pages are client components that render once the browser restores the session, so there is no
+  // server shell to validate (their layouts set `instant = false`). Only validate segments that opt in.
+  experimental: { instantInsights: { validationLevel: "manual-warning" } },
   transpilePackages: ["@flowpilot/shared", "@flowpilot/workflow-config"],
   turbopack: {
     rules: {

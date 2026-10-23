@@ -44,6 +44,8 @@ function setRoleCookie(role: Role | null) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [ready, setReady] = useState(false);
+  // The token lives outside React. Bump this on sign-in and sign-out so the "me" query re-reads it.
+  const [, setSession] = useState(0);
 
   useEffect(() => {
     if (hasAccessToken()) {
@@ -68,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoleCookie(res.user.role);
       qc.clear();
       setReady(true);
+      setSession((n) => n + 1);
       await qc.fetchQuery({ queryKey: ["me"], queryFn: () => api("/auth/me", { schema: Me }) });
       return res.user;
     },
@@ -79,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setRoleCookie(null);
     qc.clear();
+    setSession((n) => n + 1);
   }, [qc]);
 
   const status: AuthState["status"] = meQuery.data ? "authed" : !ready || meQuery.isLoading ? "loading" : "anon";
