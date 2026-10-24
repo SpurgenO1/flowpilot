@@ -61,6 +61,13 @@ export default function Scores() {
           values={values}
           onChange={set}
         />
+        <Group
+          title="Records retention"
+          formula="files leave storage after these periods; the record, its SHA-256 and the audit log are kept for good"
+          rows={data.filter((s) => s.group === "RETENTION")}
+          values={values}
+          onChange={set}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {riskSum !== 100 && <span className="text-[13px] text-watch-ink">Risk weights add up to {riskSum}, so the score can reach {riskSum}, not 100.</span>}

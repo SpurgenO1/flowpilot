@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NotificationChannel, NotifyTarget, Role, SlaEntity, StageCode } from "../enums";
+import { DocType, NotificationChannel, NotifyTarget, Role, SlaEntity, StageCode } from "../enums";
 import { Id, IsoDateTime, Ref } from "./common";
 
 /* ── Route templates (APH routes as data) ───────────────────────── */
@@ -90,7 +90,7 @@ export const ScoreSetting = z.object({
   key: z.string(),
   value: z.number(),
   label: z.string(),
-  group: z.enum(["RISK", "COMPLIANCE", "CLOCK"]),
+  group: z.enum(["RISK", "COMPLIANCE", "RETENTION", "CLOCK"]),
 });
 export type ScoreSetting = z.infer<typeof ScoreSetting>;
 
@@ -123,6 +123,40 @@ export type UserBody = z.infer<typeof UserBody>;
 /** Users are never deleted: they are deactivated. */
 export const UserPatch = z.object({ isActive: z.boolean().optional(), title: z.string().optional() });
 
+/* ── OCR learning ─────────────────────────────────────────── */
+
+/** GET /admin/ocr-learning — how the OCR is doing, field by field, and the corrections it has learned. */
+export const OcrLearningReport = z.object({
+  verifiedReadings: z.number().int(),
+  fields: z.array(
+    z.object({
+      docType: DocType,
+      fieldKey: z.string(),
+      label: z.string(),
+      checked: z.number().int(),
+      corrected: z.number().int(),
+    }),
+  ),
+  corrections: z.array(
+    z.object({
+      docType: DocType,
+      fieldKey: z.string(),
+      label: z.string(),
+      from: z.string(),
+      to: z.string(),
+      times: z.number().int(),
+      /** used on new uploads (enough agreement, not switched off) */
+      active: z.boolean(),
+      ignored: z.boolean(),
+    }),
+  ),
+});
+export type OcrLearningReport = z.infer<typeof OcrLearningReport>;
+
+/** POST /admin/ocr-learning/forget — stop applying a learned correction (or allow it again). */
+export const OcrCorrectionToggle = z.object({ docType: DocType, fieldKey: z.string(), from: z.string(), ignored: z.boolean() });
+export type OcrCorrectionToggle = z.infer<typeof OcrCorrectionToggle>;
+
 /* ── Simulated clock ─────────────────────────────────────────── */
 
 export const ClockAdvanceBody = z.object({ days: z.number().int().min(1).max(365) });
@@ -135,6 +169,8 @@ export const DeadlineJobReport = z.object({
   blockersOpened: z.number().int(),
   blockersCleared: z.number().int(),
   notificationsSent: z.number().int(),
+  /** stored files removed under the retention rule in this run */
+  filesPurged: z.number().int().default(0),
 });
 export type DeadlineJobReport = z.infer<typeof DeadlineJobReport>;
 

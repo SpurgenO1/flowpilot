@@ -12,6 +12,10 @@ export const BlockerRuleResult = z.object({
 });
 export type BlockerRuleResult = z.infer<typeof BlockerRuleResult>;
 
+/** One record behind a blocker: what the warning rests on, with the file to open when there is one. */
+export const BlockerEvidence = z.object({ label: z.string(), detail: z.string(), documentId: Id.nullable() });
+export type BlockerEvidence = z.infer<typeof BlockerEvidence>;
+
 /** A row of the `blockers` table as the API returns it. */
 export const Blocker = z.object({
   id: Id,
@@ -27,5 +31,7 @@ export const Blocker = z.object({
   appNo: z.string().nullable(),
   raisedAt: IsoDateTime,
   clearedAt: IsoDateTime.nullable(),
+  /** The records the warning is based on, so nobody has to take it on trust. */
+  evidence: z.array(BlockerEvidence),
 });
 export type Blocker = z.infer<typeof Blocker>;

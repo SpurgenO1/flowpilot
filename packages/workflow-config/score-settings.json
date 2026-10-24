@@ -11,5 +11,7 @@
   { "key": "compliance.deduct.lateSubmission", "value": 5, "label": "Deduction per late submission (last 12 months)", "group": "COMPLIANCE" },
   { "key": "compliance.rag.green", "value": 80, "label": "Green from", "group": "COMPLIANCE" },
   { "key": "compliance.rag.amber", "value": 50, "label": "Amber from", "group": "COMPLIANCE" },
+  { "key": "retention.rejectedFileDays", "value": 365, "label": "Keep the file of a rejected document for (days)", "group": "RETENTION" },
+  { "key": "retention.closedCaseYears", "value": 8, "label": "Keep the files of a decided or withdrawn case for (years)", "group": "RETENTION" },
   { "key": "clock_offset_days", "value": 0, "label": "Simulated clock offset (days)", "group": "CLOCK" }
 ]

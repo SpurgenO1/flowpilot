@@ -9,6 +9,12 @@ export const OcrField = z.object({
   label: z.string(),
   value: z.string(),
   confidence: z.number().min(0).max(1),
+  /** Confidence as the OCR reported it, before it was adjusted to the field's track record. */
+  rawConfidence: z.number().min(0).max(1).optional(),
+  /** How officers treated this field on past documents of the same kind. */
+  track: z.object({ checked: z.number().int(), corrected: z.number().int() }).optional(),
+  /** The OCR read `from`; officers corrected that reading to `value` this many times, so it was applied. */
+  learned: z.object({ from: z.string(), times: z.number().int() }).optional(),
 });
 export type OcrField = z.infer<typeof OcrField>;
 
@@ -18,6 +24,10 @@ export const OcrResult = z.object({
   docTypeGuess: DocType,
   confidence: z.number().min(0).max(1),
   fields: z.array(OcrField),
+  /** Text of any QR codes on the pages (often a link to the issuer's verification portal). Absent on older uploads. */
+  qr: z.array(z.string()).optional(),
+  /** A PDF digital signature found in the file. It is not validated here: the officer checks it in a PDF reader. */
+  signature: z.object({ signer: z.string().nullable(), signedAt: z.string().nullable() }).nullable().optional(),
 });
 export type OcrResult = z.infer<typeof OcrResult>;
 
@@ -48,6 +58,10 @@ export const DocumentRecord = z.object({
   /** The checklist items the officer confirmed when verifying. */
   confirmedChecks: z.array(z.string()),
   rejection: z.object({ reason: z.string(), failedChecks: z.array(z.string()), by: Ref.nullable(), at: IsoDateTime }).nullable(),
+  /** Sent for inspection on site: the officer could not settle it from the file alone. */
+  referral: z.object({ reason: z.string(), by: Ref.nullable(), at: IsoDateTime }).nullable(),
+  /** The stored file was removed under the retention rule; the record and its SHA-256 remain. */
+  purgedAt: IsoDateTime.nullable(),
 });
 export type DocumentRecord = z.infer<typeof DocumentRecord>;
 
@@ -79,6 +93,12 @@ export const RejectDocumentBody = z.object({
   failedChecks: z.array(z.string().max(300)).max(40).default([]),
 });
 export type RejectDocumentBody = z.infer<typeof RejectDocumentBody>;
+
+/** POST /documents/:id/refer — the file alone cannot settle it (infrastructure, land, buildings): inspect on site. */
+export const ReferDocumentBody = z.object({
+  reason: z.string().trim().min(10, "Say what has to be seen on site (at least 10 characters)").max(1000),
+});
+export type ReferDocumentBody = z.infer<typeof ReferDocumentBody>;
 
 export const ExpiringQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(90) });
 

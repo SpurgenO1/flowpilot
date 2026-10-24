@@ -195,7 +195,12 @@ export function CaseView({ id, portal }: { id: string; portal: Portal }) {
             <section>
               <SectionHead kicker="Module C" title="Expert Visit Committee" />
               <div className="sheet mt-4 p-5">
-                <EvcPanel visit={visit} canSchedule={app.allowedActions.includes("SCHEDULE_EVC")} canReport={app.allowedActions.includes("SUBMIT_EVC_REPORT")} />
+                <EvcPanel
+                  visit={visit}
+                  canSchedule={app.allowedActions.includes("SCHEDULE_EVC")}
+                  canReport={app.allowedActions.includes("SUBMIT_EVC_REPORT")}
+                  toInspect={app.documents.filter((d) => d.referral && !d.verifiedAt && !d.rejection)}
+                />
               </div>
             </section>
           )}

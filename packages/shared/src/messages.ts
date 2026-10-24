@@ -72,6 +72,10 @@ export const MESSAGES = {
     subject: "EVC visit fixed for {scheduledOn}",
     body: "The Expert Visit Committee will visit {institution} on {scheduledOn}.",
   },
+  DOCUMENT_REFERRED: {
+    subject: "Inspection needed: {document}",
+    body: "{officer} sent {document} of {institution} for inspection on site: {reason} It will be verified or rejected once it has been seen in person.",
+  },
   DOCUMENT_REJECTED: {
     subject: "Document rejected: {document}",
     body: "{officer} could not accept {document} for {institution}: {reason} Please upload a corrected copy.",

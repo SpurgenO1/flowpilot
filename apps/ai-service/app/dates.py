@@ -20,9 +20,16 @@ _MONTH = r"(jan|feb|mar|apr|may|jun|jul|aug|sept|sep|oct|nov|dec)[a-z]*\.?"
 _D_MON_Y = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?:\s+of)?[-_ ,.]*{_MONTH}[-_ ,.]*((?:19|20)\d{{2}})\b")
 _MON_D_Y = re.compile(rf"\b{_MONTH}[-_ ,.]*(\d{{1,2}})(?:st|nd|rd|th)?[-_ ,.]+((?:19|20)\d{{2}})\b")
 
-# "valid till", "valid up to", "expires on", "validity upto", "date of expiry"
-_VALIDITY_CUE = re.compile(r"valid(?:ity)?\s*(?:till|until|upto|up\s*to|through|thru)|expir(?:es|y|ing)(?:\s*date)?(?:\s*on)?|date\s*of\s*expiry|lease\s*period\s*ends", re.I)
-_ISSUE_CUE = re.compile(r"\bdated\b|date\s*of\s*issue|issued\s*on|\bdate\s*:", re.I)
+# "valid till", "valid up to", "expires on", "validity upto", "date of expiry";
+# Hindi "वैधता तिथि", "समाप्ति तिथि"; Tamil "காலாவதி தேதி" (expiry date)
+_VALIDITY_CUE = re.compile(
+    r"valid(?:ity)?\s*(?:till|until|upto|up\s*to|through|thru)|expir(?:es|y|ing)(?:\s*date)?(?:\s*on)?|date\s*of\s*expiry|lease\s*period\s*ends"
+    r"|वैधता\s*(?:तिथि|अवधि)?|समाप्ति\s*(?:की\s*)?तिथि|காலாவதி\s*(?:தேதி|நாள்)",
+    re.I,
+)
+# Hindi and Tamil put the date first: "31/07/2027 तक वैध है", "31/07/2027 வரை செல்லுபடியாகும்"
+_VALIDITY_CUE_AFTER_DATE = re.compile(r"(?:तक|पर्यंत)\s*(?:वैध|मान्य)|வரை\s*(?:செல்லுபடி|செல்லும்)")
+_ISSUE_CUE = re.compile(r"\bdated\b|date\s*of\s*issue|issued\s*on|\bdate\s*:|जारी\s*करने\s*की\s*तिथि|दिनांक|வழங்கிய\s*தேதி|தேதி", re.I)
 
 
 def _make(y: int, m: int, d: int) -> date | None:
@@ -66,13 +73,23 @@ def _after_cue(text: str, cue: re.Pattern[str], window: int = 60) -> date | None
     return None
 
 
+def _before_cue(text: str, cue: re.Pattern[str], window: int = 25) -> date | None:
+    dates = all_dates(text)
+    for m in cue.finditer(text):
+        for pos, d in reversed(dates):
+            if m.start() - window <= pos < m.start():
+                return d
+    return None
+
+
 def validity_date(text: str, today: date) -> tuple[date | None, str]:
     """The date a document stops being valid, and how it was found.
 
-    Prefers a date right after words like "valid till"; otherwise the latest
-    date that is still in the future (issue dates are in the past).
+    Prefers a date right after words like "valid till" (or right before the
+    Hindi and Tamil equivalents); otherwise the latest date that is still in
+    the future (issue dates are in the past).
     """
-    if (d := _after_cue(text, _VALIDITY_CUE)):
+    if (d := _after_cue(text, _VALIDITY_CUE)) or (d := _before_cue(text, _VALIDITY_CUE_AFTER_DATE)):
         return d, "cue"
     future = [d for _, d in all_dates(text) if d > today]
     if future:

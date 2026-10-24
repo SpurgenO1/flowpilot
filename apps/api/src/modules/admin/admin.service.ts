@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { ClockAdvanceBody, RouteTemplateBody, ScoreSettingsBody, SlaRuleBody, UserBody } from "@flowpilot/shared";
+import { learnedCorrections, type ClockAdvanceBody, type OcrCorrectionToggle, type OcrLearningReport, type RouteTemplateBody, type ScoreSettingsBody, type SlaRuleBody, type UserBody } from "@flowpilot/shared";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import type { z } from "zod";
@@ -121,6 +121,47 @@ export class AdminService {
     });
     await this.deadlines.runNow();
     return (await this.slaRules()).find((r) => r.id === id)!;
+  }
+
+  /** Field-by-field accuracy of the OCR as officers found it, and the corrections it learned from them. */
+  async ocrLearning(): Promise<OcrLearningReport> {
+    const rows = await this.prisma.ocrFeedback.findMany({ orderBy: { createdAt: "asc" } });
+    const labels = new Map<string, string>();
+    for (const d of await this.prisma.document.findMany({ where: { verifiedAt: { not: null } }, select: { ocrData: true } })) {
+      for (const field of (d.ocrData as { fields?: { key: string; label: string }[] } | null)?.fields ?? []) labels.set(field.key, field.label);
+    }
+    const label = (key: string) => labels.get(key) ?? key;
+    const fields = new Map<string, OcrLearningReport["fields"][number]>();
+    for (const r of rows) {
+      const k = `${r.docType}:${r.fieldKey}`;
+      const x = fields.get(k) ?? { docType: r.docType, fieldKey: r.fieldKey, label: label(r.fieldKey), checked: 0, corrected: 0 };
+      x.checked++;
+      if (r.shownValue.trim().toLowerCase() !== r.finalValue.trim().toLowerCase()) x.corrected++;
+      fields.set(k, x);
+    }
+    return {
+      verifiedReadings: rows.length,
+      fields: [...fields.values()].sort((a, b) => b.corrected / b.checked - a.corrected / a.checked),
+      corrections: learnedCorrections(rows).map((c) => ({ docType: c.docType, fieldKey: c.fieldKey, label: label(c.fieldKey), from: c.from, to: c.to, times: c.times, active: c.active, ignored: c.ignored })),
+    };
+  }
+
+  /** A learned correction that is wrong is switched off for every future upload (and can be switched back on). */
+  async toggleOcrCorrection(actor: Actor, body: OcrCorrectionToggle) {
+    return this.prisma.work(async (uow) => {
+      const rows = await uow.tx.ocrFeedback.findMany({ where: { docType: body.docType, fieldKey: body.fieldKey } });
+      const ids = rows.filter((r) => r.rawValue.trim().toLowerCase() === body.from.trim().toLowerCase()).map((r) => r.id);
+      if (!ids.length) throw notFound("Learned correction");
+      await uow.tx.ocrFeedback.updateMany({ where: { id: { in: ids } }, data: { ignored: body.ignored } });
+      await this.audit.write(uow.tx, {
+        actorId: actor.id,
+        action: body.ignored ? "OCR_CORRECTION_SWITCHED_OFF" : "OCR_CORRECTION_SWITCHED_ON",
+        entityType: "OCR_CORRECTION",
+        entityId: `ocr:${body.docType}:${body.fieldKey}`,
+        after: { from: body.from },
+      });
+      return this.ocrLearning();
+    });
   }
 
   async scoreSettings() {

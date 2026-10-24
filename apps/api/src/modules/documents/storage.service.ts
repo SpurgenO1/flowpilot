@@ -1,6 +1,6 @@
-import { CreateBucketCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { config } from "../../config";
 
 const client = (endpoint: string) =>
@@ -11,15 +11,33 @@ const client = (endpoint: string) =>
     credentials: { accessKeyId: config.s3.accessKey, secretAccessKey: config.s3.secretKey },
   });
 
+/* Every file is encrypted before it leaves the API: "FPE1", 12-byte IV, 16-byte GCM tag, ciphertext. */
+const MAGIC = Buffer.from("FPE1");
+
+function encrypt(plain: Uint8Array): Uint8Array {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", config.fileKey, iv);
+  const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([MAGIC, iv, cipher.getAuthTag(), body]);
+}
+
+function decrypt(stored: Uint8Array): Uint8Array {
+  const buf = Buffer.from(stored);
+  if (!buf.subarray(0, 4).equals(MAGIC)) return stored; // stored before encryption was switched on
+  const decipher = createDecipheriv("aes-256-gcm", config.fileKey, buf.subarray(4, 16));
+  decipher.setAuthTag(buf.subarray(16, 32));
+  return Buffer.concat([decipher.update(buf.subarray(32)), decipher.final()]);
+}
+
 /**
- * MinIO (S3-compatible). Files are private; the browser only ever gets a
- * short-lived signed link to one file.
+ * MinIO (S3-compatible). Files are private and encrypted at rest with AES-256-GCM; the bucket
+ * only ever holds ciphertext. Browsers get them through the API (DocumentsService.link), never
+ * from MinIO directly.
  */
 @Injectable()
 export class StorageService implements OnModuleInit {
   private readonly log = new Logger("Storage");
   private readonly s3 = client(config.s3.endpoint);
-  private readonly signer = client(config.s3.publicEndpoint);
   private ready = false;
 
   async onModuleInit() {
@@ -43,21 +61,17 @@ export class StorageService implements OnModuleInit {
 
   async put(key: string, body: Uint8Array, contentType: string) {
     await this.ensureBucket();
-    await this.s3.send(new PutObjectCommand({ Bucket: config.s3.bucket, Key: key, Body: body, ContentType: contentType }));
+    await this.s3.send(new PutObjectCommand({ Bucket: config.s3.bucket, Key: key, Body: encrypt(body), ContentType: contentType }));
   }
 
   async get(key: string) {
     const out = await this.s3.send(new GetObjectCommand({ Bucket: config.s3.bucket, Key: key }));
-    return new Uint8Array(await out.Body!.transformToByteArray());
+    return decrypt(new Uint8Array(await out.Body!.transformToByteArray()));
   }
 
-  /** A link valid for five minutes that downloads the file under its original name. */
-  signedUrl(key: string, fileName: string) {
-    return getSignedUrl(
-      this.signer,
-      new GetObjectCommand({ Bucket: config.s3.bucket, Key: key, ResponseContentDisposition: `inline; filename="${fileName.replace(/"/g, "")}"` }),
-      { expiresIn: 300 },
-    );
+  /** Removes the stored file for good (retention). The database keeps the record and its SHA-256. */
+  async delete(key: string) {
+    await this.s3.send(new DeleteObjectCommand({ Bucket: config.s3.bucket, Key: key }));
   }
 }
 

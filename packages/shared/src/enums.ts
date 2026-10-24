@@ -106,6 +106,7 @@ export const EntityType = z.enum([
   "SCORE_SETTING",
   "USER",
   "CLOCK",
+  "OCR_CORRECTION",
 ]);
 export type EntityType = z.infer<typeof EntityType>;
 

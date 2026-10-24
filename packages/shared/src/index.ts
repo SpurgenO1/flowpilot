@@ -2,6 +2,7 @@ export * from "./aph";
 export * from "./enums";
 export * from "./labels";
 export * from "./messages";
+export * from "./ocr-learning";
 export * from "./permissions";
 export * from "./schemas/admin";
 export * from "./schemas/applications";

@@ -7,8 +7,10 @@ import {
   ClockState,
   DocumentRecord,
   EvcVisit,
+  ReferDocumentBody,
   RejectDocumentBody,
   RouteTemplate,
+  OcrLearningReport,
   ScoreSetting,
   SlaRule,
   Undertaking,
@@ -16,6 +18,7 @@ import {
   type CompleteVisitBody,
   type CreateApplicationBody,
   type DecisionBody,
+  type OcrCorrectionToggle,
   type RouteTemplateBody,
   type ScheduleEvcBody,
   type SlaRuleBody,
@@ -96,6 +99,9 @@ export const useUploadDocument = () =>
 export const useVerifyDocument = (id: string) =>
   useAction((b: VerifyDocumentBody) => api(`/documents/${id}/verify`, { method: "POST", body: b, schema: DocumentRecord }), () => "Document verified");
 
+export const useReferDocument = (id: string) =>
+  useAction((b: ReferDocumentBody) => api(`/documents/${id}/refer`, { method: "POST", body: b, schema: DocumentRecord }), () => "Sent for inspection; the regional officer has been told");
+
 export const useRejectDocument = (id: string) =>
   useAction((b: z.input<typeof RejectDocumentBody>) => api(`/documents/${id}/reject`, { method: "POST", body: b, schema: DocumentRecord }), () => "Rejected; the institution has been told what to fix");
 
@@ -128,6 +134,9 @@ export const useUpdateSlaRule = () =>
 
 export const useUpdateScoreSettings = () =>
   useAction((values: { key: string; value: number }[]) => api("/admin/score-settings", { method: "PUT", body: { values }, schema: z.array(ScoreSetting) }), () => "Score settings saved");
+
+export const useToggleOcrCorrection = () =>
+  useAction((b: OcrCorrectionToggle) => api("/admin/ocr-learning/toggle", { method: "POST", body: b, schema: OcrLearningReport }), (_r, b) => (b.ignored ? "Correction switched off" : "Correction switched back on"));
 
 export const useCreateUser = () => useAction((b: UserBody) => api("/admin/users", { method: "POST", body: b, schema: User }), (u) => `${u.name} added`);
 

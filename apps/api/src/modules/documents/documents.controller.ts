@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
-import { EvidenceBody, ExpiringQuery, RejectDocumentBody, UndertakingsQuery, UploadDocumentFields, VerifyDocumentBody, VerifyUndertakingBody } from "@flowpilot/shared";
+import { EvidenceBody, ExpiringQuery, ReferDocumentBody, RejectDocumentBody, UndertakingsQuery, UploadDocumentFields, VerifyDocumentBody, VerifyUndertakingBody } from "@flowpilot/shared";
+import type { Response } from "express";
 import type { z } from "zod";
-import { Can, CurrentUser, type Actor } from "../../common/auth";
+import { Can, CurrentUser, Public, type Actor } from "../../common/auth";
 import { badRequest } from "../../common/errors";
 import { ApiZodBody, ApiZodQuery, ZBody, ZodValidationPipe, ZQuery } from "../../common/zod";
 import { UndertakingsService } from "../undertakings/undertakings.service";
@@ -58,10 +59,21 @@ export class DocumentsController {
     return this.documents.get(user, id);
   }
 
-  /** A five-minute signed link to the file in MinIO. */
+  /** A five-minute signed link to the file (served decrypted by GET :id/file). */
   @Get(":id/link")
   link(@CurrentUser() user: Actor, @Param("id") id: string) {
     return this.documents.link(user, id);
+  }
+
+  /** Opened in a new tab, so no bearer token: the signature from :id/link is the permission. */
+  @Public()
+  @Get(":id/file")
+  async file(@Param("id") id: string, @Query("expires") expires: string, @Query("signature") signature: string, @Res() res: Response) {
+    const f = await this.documents.file(id, Number(expires), String(signature ?? ""));
+    res.setHeader("Content-Type", f.contentType);
+    res.setHeader("Content-Disposition", `inline; filename="${f.fileName.replace(/[^\x20-\x7e]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(f.fileName)}`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.end(Buffer.from(f.bytes));
   }
 
   @Post(":id/verify")
@@ -70,6 +82,16 @@ export class DocumentsController {
   @ApiZodBody(VerifyDocumentBody)
   async verify(@CurrentUser() user: Actor, @Param("id") id: string, @ZBody(VerifyDocumentBody) body: VerifyDocumentBody) {
     await this.documents.verify(user, id, body);
+    return this.documents.get(user, id);
+  }
+
+  /** The file alone cannot settle it: inspect on site before verifying or rejecting. */
+  @Post(":id/refer")
+  @HttpCode(200)
+  @Can("VERIFY_EVIDENCE")
+  @ApiZodBody(ReferDocumentBody)
+  async refer(@CurrentUser() user: Actor, @Param("id") id: string, @ZBody(ReferDocumentBody) body: z.infer<typeof ReferDocumentBody>) {
+    await this.documents.refer(user, id, body);
     return this.documents.get(user, id);
   }
 

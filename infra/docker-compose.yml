@@ -15,11 +15,12 @@ x-api-env: &api-env
   JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
   WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost}
   S3_ENDPOINT: http://minio:9000
-  S3_PUBLIC_ENDPOINT: ${PUBLIC_URL:-http://localhost}
   S3_REGION: us-east-1
   S3_ACCESS_KEY: ${MINIO_ROOT_USER:-flowpilot}
   S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-flowpilot-secret}
   S3_BUCKET: flowpilot-documents
+  # 32 random bytes, base64 (openssl rand -base64 32). Losing it makes stored files unreadable.
+  FILE_ENCRYPTION_KEY: ${FILE_ENCRYPTION_KEY:-oo0gf4Ait9CKf4N5xMG7+NDV46AZeNMGvGJBMuCBIKw=}
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
   MAIL_FROM: FlowPilot <no-reply@flowpilot.local>

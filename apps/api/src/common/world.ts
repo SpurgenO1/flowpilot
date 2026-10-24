@@ -61,6 +61,7 @@ export interface WDocument {
   fileName: string; fileKey: string; sha256: string; ocrData: OcrResult | null; uploadedAt: string; uploadedBy: string;
   verifiedBy: string | null; verifiedAt: string | null;
   review: { confirmed: string[]; failed: string[] } | null; rejectedBy: string | null; rejectedAt: string | null; rejectReason: string | null;
+  referredBy: string | null; referredAt: string | null; referReason: string | null; purgedAt: string | null;
 }
 export interface WValidity { id: string; documentId: string; validFrom: string | null; validUntil: string | null; status: DocValidityStatus; renewsDocumentId: string | null }
 export interface WBlocker {
@@ -157,6 +158,7 @@ export async function loadWorld(db: Db, now: string): Promise<World> {
       fileKey: d.fileKey, sha256: d.sha256, ocrData: (d.ocrData as OcrResult | null) ?? null, uploadedAt: iso(d.uploadedAt), uploadedBy: d.uploadedBy,
       verifiedBy: d.verifiedBy, verifiedAt: isoOrNull(d.verifiedAt),
       review: (d.review as { confirmed: string[]; failed: string[] } | null) ?? null, rejectedBy: d.rejectedBy, rejectedAt: isoOrNull(d.rejectedAt), rejectReason: d.rejectReason,
+      referredBy: d.referredBy, referredAt: isoOrNull(d.referredAt), referReason: d.referReason, purgedAt: isoOrNull(d.purgedAt),
     })),
     documentValidity: validity.map((v) => ({ id: v.id, documentId: v.documentId, validFrom: dateOnlyOrNull(v.validFrom), validUntil: dateOnlyOrNull(v.validUntil), status: v.status, renewsDocumentId: v.renewsDocumentId })),
     blockers: blockers.map((b) => ({

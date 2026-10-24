@@ -59,8 +59,50 @@ export const toUser = (u: WUser): User => ({
   isActive: u.isActive,
 });
 
+type Evidence = Blocker["evidence"][number];
+const by = (w: World, userId: string | null, at: string) => `${userById(w, userId)?.name ?? "someone"}, ${fmtDate(at)}`;
+
+function documentEvidence(w: World, docId: string | null, label = "Document on file"): Evidence[] {
+  const d = w.documents.find((x) => x.id === docId);
+  if (!d) return [];
+  const v = w.documentValidity.find((x) => x.documentId === d.id);
+  const out: Evidence[] = [{ label, detail: `${d.fileName} · uploaded ${fmtDate(d.uploadedAt)}${d.purgedAt ? " · file removed under the retention rule" : ""}`, documentId: d.purgedAt ? null : d.id }];
+  if (v?.validUntil) out.push({ label: "Validity on record", detail: `valid till ${fmtDate(v.validUntil)}${d.verifiedAt ? ` · confirmed by ${by(w, d.verifiedBy, d.verifiedAt)}` : " · not yet confirmed by an officer"}`, documentId: null });
+  if (d.referredAt) out.push({ label: "Sent for inspection", detail: `${d.referReason ?? ""} (${by(w, d.referredBy, d.referredAt)})`, documentId: null });
+  return out;
+}
+
+/** What a blocker rests on, read from the same records the rule looked at. */
+function blockerEvidence(w: World, b: WBlocker): Evidence[] {
+  switch (b.entityType) {
+    case "DOCUMENT":
+      return documentEvidence(w, b.entityId);
+    case "UNDERTAKING": {
+      const u = w.undertakings.find((x) => x.id === b.entityId);
+      if (!u) return [];
+      return [
+        { label: "Undertaking", detail: `“${u.conditionText}”, due ${fmtDate(u.dueDate)}`, documentId: null },
+        ...documentEvidence(w, u.evidenceDocumentId, "Evidence uploaded"),
+        ...(u.rejectionReason ? [{ label: "Last evidence rejected", detail: u.rejectionReason, documentId: null }] : []),
+      ];
+    }
+    case "EVC_VISIT": {
+      const v = w.evcVisits.find((x) => x.id === b.entityId);
+      return v ? [{ label: "Visit queue", detail: `queued ${fmtDate(v.queuedAt)}, to be scheduled by ${fmtDate(v.dueBy)}`, documentId: null }] : [];
+    }
+    default: {
+      const d = w.deficiencies.find((x) => x.id === b.entityId);
+      if (d) return [{ label: "Deficiency raised", detail: `${d.reason} (${by(w, d.raisedBy, d.raisedAt)})`, documentId: null }];
+      const app = w.applications.find((a) => a.id === b.entityId);
+      if (app?.stageEnteredAt)
+        return [{ label: "Stage clock", detail: `entered ${app.currentStage ? STAGE_LABEL[app.currentStage] : "the stage"} on ${fmtDate(app.stageEnteredAt)}${app.stageDueAt ? `, due ${fmtDate(app.stageDueAt)}` : ""}`, documentId: null }];
+      return [];
+    }
+  }
+}
+
 export function toBlocker(w: World, b: WBlocker): Blocker {
-  return { ...b, appNo: w.applications.find((a) => a.id === b.applicationId)?.appNo ?? null };
+  return { ...b, appNo: w.applications.find((a) => a.id === b.applicationId)?.appNo ?? null, evidence: blockerEvidence(w, b) };
 }
 
 const sortBlockers = (a: Blocker, b: Blocker) => (a.severity === b.severity ? a.raisedAt.localeCompare(b.raisedAt) : a.severity === "BLOCKING" ? -1 : 1);
@@ -132,6 +174,8 @@ export function toDocument(w: World, d: WDocument): DocumentRecord {
     verifiedBy: ref(userById(w, d.verifiedBy)),
     verifiedAt: d.verifiedAt,
     confirmedChecks: d.review?.confirmed ?? [],
+    referral: d.referredAt ? { reason: d.referReason ?? "", by: ref(userById(w, d.referredBy)), at: d.referredAt } : null,
+    purgedAt: d.purgedAt,
     rejection: d.rejectedAt ? { reason: d.rejectReason ?? "", failedChecks: d.review?.failed ?? [], by: ref(userById(w, d.rejectedBy)), at: d.rejectedAt } : null,
     validity: v
       ? { validFrom: v.validFrom, validUntil: v.validUntil, status: v.status, daysLeft: v.validUntil ? daysBetween(today(w), v.validUntil) : null, renewsDocumentId: v.renewsDocumentId }

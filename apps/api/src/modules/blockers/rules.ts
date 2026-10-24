@@ -138,9 +138,23 @@ export const RULES: Record<BlockerRule, Rule> = {
         return hit("EVIDENCE_UNVERIFIED", "UNDERTAKING", u.id, `Evidence for “${u.conditionText}” uploaded ${ago === 0 ? "today" : `${plural(ago, "day")} ago`}, not yet verified`, "SCRUTINY_OFFICER", officer?.name ?? null, "Check the evidence and verify or reject it");
       });
     const renewals = w.documents
-      .filter((d) => d.institutionId === app.institutionId && !d.verifiedAt && !d.rejectedAt && d.ocrData && d.docType !== "EVIDENCE" && d.docType !== "EVC_REPORT")
+      .filter((d) => d.institutionId === app.institutionId && !d.verifiedAt && !d.rejectedAt && !d.referredAt && d.ocrData && d.docType !== "EVIDENCE" && d.docType !== "EVC_REPORT")
       .map((d) => hit("EVIDENCE_UNVERIFIED", "DOCUMENT", d.id, `${DOC_TYPE_LABEL[d.docType]} uploaded; the dates read by OCR are not yet confirmed`, "SCRUTINY_OFFICER", officer?.name ?? null, "Confirm the extracted dates against the document"));
-    return [...evidence, ...renewals];
+    const ro = regionalOfficer(w, app.regionId);
+    const inspections = w.documents
+      .filter((d) => d.institutionId === app.institutionId && !d.verifiedAt && !d.rejectedAt && d.referredAt)
+      .map((d) =>
+        hit(
+          "EVIDENCE_UNVERIFIED",
+          "DOCUMENT",
+          d.id,
+          `${DOC_TYPE_LABEL[d.docType]} sent for inspection on ${fmtDate(d.referredAt!)}: ${d.referReason ?? "the file alone could not settle it"}`,
+          "REGIONAL_OFFICER",
+          ro?.name ?? `${regionOf(w, app.regionId).name} Regional Office`,
+          "Have it checked on site, then verify or reject the document",
+        ),
+      );
+    return [...evidence, ...renewals, ...inspections];
   },
 };
 

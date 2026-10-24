@@ -24,13 +24,26 @@ DEFAULT_YEARS = {"LEASE_DEED": 30, "BUILDING_COMPLETION": 5, "FIRE_NOC": 1}
 DEFAULT_ISSUER = {"FIRE_NOC": "State Fire & Rescue Services", "BUILDING_COMPLETION": "Municipal Corporation"}
 
 # Keyword scores for guessing what a document is.
+# English, then Hindi, then Tamil wording for each kind of certificate.
 _CLUES = {
-    "LEASE_DEED": [r"lease\s*deed", r"\blessor\b", r"\blessee\b", r"deed\s*of\s*lease"],
-    "FIRE_NOC": [r"fire", r"no\s*objection", r"\bnoc\b", r"fire\s*(and|&)\s*rescue"],
-    "BUILDING_COMPLETION": [r"completion\s*certificate", r"occupancy", r"building\s*completion"],
-    "AFFIDAVIT": [r"affidavit", r"appendix\s*13", r"notar"],
-    "AUDITED_ACCOUNTS": [r"audited", r"balance\s*sheet", r"chartered\s*accountant", r"income\s*(and|&)\s*expenditure"],
+    "LEASE_DEED": [r"lease\s*deed", r"\blessor\b", r"\blessee\b", r"deed\s*of\s*lease", r"पट्टा\s*विलेख", r"पट्टादाता", r"குத்தகை"],
+    "FIRE_NOC": [r"fire", r"no\s*objection", r"\bnoc\b", r"fire\s*(and|&)\s*rescue", r"अग्नि", r"अनापत्ति", r"अग्निशमन", r"தீ\s", r"தடையில்லா", r"தீயணைப்பு"],
+    "BUILDING_COMPLETION": [r"completion\s*certificate", r"occupancy", r"building\s*completion", r"पूर्णता\s*प्रमाण", r"अधिभोग", r"கட்டிட\s*நிறைவு", r"குடியிருப்பு\s*சான்று"],
+    "AFFIDAVIT": [r"affidavit", r"appendix\s*13", r"notar", r"शपथ\s*पत्र", r"हलफनामा", r"உறுதிமொழி\s*பத்திரம்", r"பிரமாண\s*பத்திரம்"],
+    "AUDITED_ACCOUNTS": [r"audited", r"balance\s*sheet", r"chartered\s*accountant", r"income\s*(and|&)\s*expenditure", r"लेखा\s*परीक्षित", r"तुलन\s*पत्र", r"தணிக்கை", r"இருப்புநிலை"],
 }
+
+# Labels printed before a value, in English, Hindi and Tamil.
+_ISSUER = [r"issued\s*by", r"issuing\s*authority", r"जारीकर्ता(?:\s*प्राधिकारी)?", r"द्वारा\s*जारी", r"வழங்கியவர்", r"வழங்கும்\s*அதிகாரி"]
+_PREMISES = [r"premises", r"name\s*of\s*(?:the\s*)?(?:institution|building)", r"परिसर", r"संस्थान\s*का\s*नाम", r"வளாகம்", r"நிறுவனத்தின்\s*பெயர்"]
+_LESSOR = [r"lessor", r"पट्टादाता", r"குத்தகை\s*(?:கொடுப்பவர்|அளிப்பவர்)"]
+
+
+def _first_line_after(text: str, labels: list[str]) -> str | None:
+    for label in labels:
+        if (v := _line_after(text, label)):
+            return v
+    return None
 
 
 def classify(text: str, declared: str | None = None) -> tuple[str, float]:
@@ -49,7 +62,7 @@ def _line_after(text: str, label: str) -> str | None:
     m = re.search(rf"{label}\s*[:\-–]?\s*(.+)", text, re.I)
     if not m:
         return None
-    value = m.group(1).strip().split("\n")[0].strip(" .,;")
+    value = m.group(1).strip().split("\n")[0].strip(" .,;।")
     return value[:120] or None
 
 
@@ -66,15 +79,15 @@ def build_result(ex: Extracted, filename: str, doc_type: str, institution: str, 
     fields = [_field("documentTitle", "Document", DOC_TYPE_LABEL.get(doc_type, doc_type), max(base, guess_conf if guess == doc_type else 0.6))]
 
     if doc_type == "LEASE_DEED":
-        lessor = _line_after(text, r"lessor")
+        lessor = _first_line_after(text, _LESSOR)
         fields.append(_field("lessor", "Lessor", lessor or "Not found - check the deed", base if lessor else 0.3))
         survey = re.search(r"survey\s*(?:no\.?|number)\s*[:\-]?\s*([\w/\-]+)", text, re.I)
         if survey:
             fields.append(_field("surveyNo", "Survey no.", survey.group(1), base))
     if doc_type in ("FIRE_NOC", "BUILDING_COMPLETION"):
-        issuer = _line_after(text, r"issued\s*by") or _line_after(text, r"issuing\s*authority")
+        issuer = _first_line_after(text, _ISSUER)
         fields.append(_field("issuedBy", "Issued by", issuer or DEFAULT_ISSUER[doc_type], base if issuer else 0.5))
-        premises = _line_after(text, r"premises") or _line_after(text, r"name\s*of\s*(?:the\s*)?(?:institution|building)")
+        premises = _first_line_after(text, _PREMISES)
         fields.append(_field("premises", "Premises", premises or institution, base if premises else 0.6))
 
     if doc_type in EXPIRING:
@@ -97,4 +110,5 @@ def build_result(ex: Extracted, filename: str, doc_type: str, institution: str, 
         "docTypeGuess": guess,
         "confidence": round(min(f["confidence"] for f in fields), 2),
         "fields": fields,
+        "qr": ex.qr,
     }

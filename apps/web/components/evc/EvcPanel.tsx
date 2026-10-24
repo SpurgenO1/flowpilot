@@ -1,7 +1,7 @@
 "use client";
 
-import { CalendarPlusIcon, NotePencilIcon, UsersThreeIcon } from "@phosphor-icons/react/dist/ssr";
-import { EVC_LABEL, istDate, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
+import { BinocularsIcon, CalendarPlusIcon, NotePencilIcon, UsersThreeIcon } from "@phosphor-icons/react/dist/ssr";
+import { DOC_TYPE_LABEL, EVC_LABEL, istDate, type DocumentRecord, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
 import { useState } from "react";
 import { Avatar, LevelTag } from "@/components/paper/marks";
 import { Button } from "@/components/ui/button";
@@ -106,10 +106,24 @@ export function ReportForm({ visit }: { visit: EvcVisit }) {
 }
 
 /** The EVC part of a case: queue → scheduled → report filed. */
-export function EvcPanel({ visit, canSchedule, canReport }: { visit: EvcVisit; canSchedule: boolean; canReport: boolean }) {
+export function EvcPanel({ visit, canSchedule, canReport, toInspect = [] }: { visit: EvcVisit; canSchedule: boolean; canReport: boolean; toInspect?: DocumentRecord[] }) {
   const now = useNow();
   return (
     <div className="space-y-4">
+      {toInspect.length > 0 && (
+        <div className="rounded-[4px] border border-blue/30 bg-blue-wash/50 px-4 py-3 text-[13px]">
+          <div className="caps mb-1.5 inline-flex items-center gap-1.5 !text-blue-deep">
+            <BinocularsIcon weight="bold" className="size-3.5" /> Check on site at this visit
+          </div>
+          <ul className="space-y-1">
+            {toInspect.map((d) => (
+              <li key={d.id} className="text-ink-2">
+                <b className="text-ink">{DOC_TYPE_LABEL[d.docType]}</b>: {d.referral?.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
         <LevelTag level={STATUS_LEVEL[visit.status]}>{EVC_LABEL[visit.status]}</LevelTag>
         <span className="text-ink-2">

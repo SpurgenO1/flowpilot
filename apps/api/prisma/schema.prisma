@@ -362,6 +362,12 @@ model Document {
   rejectedBy    String?           @map("rejected_by") @db.Uuid
   rejectedAt    DateTime?         @map("rejected_at")
   rejectReason  String?           @map("reject_reason")
+  /// sent for inspection on site because the file alone could not settle it
+  referredBy    String?           @map("referred_by") @db.Uuid
+  referredAt    DateTime?         @map("referred_at")
+  referReason   String?           @map("refer_reason")
+  /// the stored file was removed under the retention rule; the record and its sha256 remain
+  purgedAt      DateTime?         @map("purged_at")
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   institution   Institution       @relation(fields: [institutionId], references: [id])
@@ -369,6 +375,27 @@ model Document {
 
   @@index([institutionId])
   @@map("documents")
+}
+
+/// One field of one verified document: what the OCR read, what the officer saw and confirmed (OCR learning).
+model OcrFeedback {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  docType    DocType  @map("doc_type")
+  engine     String
+  fieldKey   String   @map("field_key")
+  /// the OCR's own reading, before any learned correction
+  rawValue   String   @map("raw_value")
+  shownValue String   @map("shown_value")
+  finalValue String   @map("final_value")
+  confidence Float
+  verifiedBy String   @map("verified_by") @db.Uuid
+  /// an admin switched off the correction learned from this row
+  ignored    Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([docType, fieldKey])
+  @@map("ocr_feedback")
 }
 
 model DocumentValidity {

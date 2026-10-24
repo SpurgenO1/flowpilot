@@ -1,31 +1,39 @@
 import { Injectable } from "@nestjs/common";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import {
+  applyOcrLearning,
   DOC_TYPE_LABEL,
   EXPIRING_DOC_TYPES,
   handbookDocumentFor,
   verificationChecksFor,
   type OcrResult,
+  type ReferDocumentBody,
   type RejectDocumentBody,
   type UploadDocumentFields,
   type VerifyDocumentBody,
 } from "@flowpilot/shared";
 import { Prisma } from "@prisma/client";
 import type { Actor } from "../../common/auth";
-import { asDate, daysBetween } from "../../common/dates";
+import { asDate, daysBetween, fmtDate } from "../../common/dates";
 import { ApiException, badRequest, conflict, forbidden, notFound } from "../../common/errors";
 import { PrismaService } from "../../common/prisma.service";
+import { config } from "../../config";
 import { currentDocuments, institutionOf, loadWorld, today, userById, validityStatus, visibleInstitution, type WDocument, type World } from "../../common/world";
 import { toDocument } from "../applications/mapper";
 import { AuditService, sha256 } from "../audit/audit.service";
 import { BlockersService } from "../blockers/blockers.service";
 import { ClockService } from "../clock/clock.service";
 import { NotificationsService } from "../notifications/notifications.service";
-import { institutionUsers } from "../notifications/people";
+import { institutionUsers, regionalOfficer } from "../notifications/people";
 import { RealtimeService } from "../notifications/realtime.service";
-import { AiClient } from "./ai.client";
+import { AiClient, pdfSignature } from "./ai.client";
 import { contentTypeFor, StorageService } from "./storage.service";
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+const LINK_SECONDS = 300;
+/** Signs a file link so a new browser tab can open it without the bearer token, for five minutes only. */
+const fileSignature = (id: string, expires: number) => createHmac("sha256", config.jwtSecret).update(`document-file:${id}:${expires}`).digest("base64url");
 
 /**
  * Documents (modules/documents): upload to MinIO, OCR through the AI
@@ -79,12 +87,26 @@ export class DocumentsService {
     const doc = await this.prisma.document.findUnique({ where: { id } });
     const w = await this.world();
     if (!doc || !visibleInstitution(w, actor, doc.institutionId)) throw notFound("Document");
-    const url = await this.storage.signedUrl(doc.fileKey, doc.fileName);
+    if (doc.purgedAt) throw new ApiException(410, `The file was removed under the retention rule on ${fmtDate(doc.purgedAt.toISOString())}; its record and fingerprint are kept`, "PURGED");
+    const expires = Math.floor(Date.now() / 1000) + LINK_SECONDS;
+    const url = `/api/v1/documents/${doc.id}/file?expires=${expires}&signature=${fileSignature(doc.id, expires)}`;
     // an officer may only verify a file they have actually opened (see verify)
     if (actor.role === "SCRUTINY_OFFICER" || actor.role === "REGIONAL_OFFICER") {
       await this.prisma.work((uow) => this.audit.write(uow.tx, { actorId: actor.id, action: "DOCUMENT_OPENED", entityType: "DOCUMENT", entityId: doc.id }));
     }
-    return { url, expiresAt: new Date(Date.now() + 300_000).toISOString() };
+    return { url, expiresAt: new Date(expires * 1000).toISOString() };
+  }
+
+  /** The decrypted file behind a signed link from link(). */
+  async file(id: string, expires: number, signature: string) {
+    const expected = Buffer.from(fileSignature(id, expires));
+    const given = Buffer.from(signature);
+    if (!Number.isFinite(expires) || expires < Date.now() / 1000 || given.length !== expected.length || !timingSafeEqual(given, expected))
+      throw new ApiException(403, "This link has expired. Go back and open the file again.", "LINK_EXPIRED");
+    const doc = await this.prisma.document.findUnique({ where: { id } });
+    if (!doc) throw notFound("Document");
+    if (doc.purgedAt) throw new ApiException(410, "The file was removed under the retention rule", "PURGED");
+    return { bytes: await this.storage.get(doc.fileKey), fileName: doc.fileName, contentType: contentTypeFor(doc.fileName) };
   }
 
   async upload(actor: Actor, fields: UploadDocumentFields, file: { name: string; bytes: Uint8Array; mime?: string }, opts: { localOcr?: boolean } = {}) {
@@ -107,7 +129,10 @@ export class DocumentsService {
     } catch (e) {
       throw new ApiException(503, `File storage is not reachable right now (${(e as Error).message}). Try again in a minute.`, "STORAGE_DOWN");
     }
-    const ocr: OcrResult = await this.ai.ocr(file, fields.docType, inst.name, today(w), { localOnly: opts.localOcr });
+    const read = await this.ai.ocr(file, fields.docType, inst.name, today(w), { localOnly: opts.localOcr });
+    // what officers corrected on earlier documents of this kind improves this reading
+    const feedback = await this.prisma.ocrFeedback.findMany({ where: { docType: fields.docType } });
+    const ocr: OcrResult = { ...applyOcrLearning(read, fields.docType, feedback), signature: pdfSignature(file.bytes) };
 
     return this.prisma.work(async (uow) => {
       const uploadedAt = this.clock.now();
@@ -164,7 +189,7 @@ export class DocumentsService {
     return this.prisma.work(async (uow) => {
       const w = await loadWorld(uow.tx, this.clock.nowIso());
       const doc = this.reviewable(w, actor, id);
-      const required = verificationChecksFor(doc);
+      const required = verificationChecksFor({ ...doc, ocr: doc.ocrData, referred: !!doc.referredAt });
       if (!opts.trusted) {
         const opened = await uow.tx.auditLog.findFirst({ where: { entityId: doc.id, action: "DOCUMENT_OPENED", actorId: actor.id }, select: { id: true } });
         if (!opened) throw conflict("Open the document and read it before verifying it", "NOT_OPENED");
@@ -204,6 +229,25 @@ export class DocumentsService {
           await uow.tx.escalation.updateMany({ where: { entityId: v.renewsDocumentId, resolvedAt: null }, data: { resolvedAt: now } });
         }
       }
+      // every field the officer confirmed or corrected teaches the OCR (not the demo seed's)
+      if (!opts.trusted && doc.ocrData && ocr) {
+        await uow.tx.ocrFeedback.createMany({
+          data: doc.ocrData.fields.map((shown) => {
+            const final = shown.key === "validUntil" && validUntil ? validUntil : (ocr.fields.find((x) => x.key === shown.key)?.value ?? shown.value);
+            return {
+              documentId: doc.id,
+              docType: doc.docType,
+              engine: doc.ocrData!.engine,
+              fieldKey: shown.key,
+              rawValue: shown.learned?.from ?? shown.value,
+              shownValue: shown.value,
+              finalValue: final,
+              confidence: shown.rawConfidence ?? shown.confidence,
+              verifiedBy: actor.id,
+            };
+          }),
+        });
+      }
       await this.audit.write(uow.tx, {
         actorId: actor.id,
         action: "DOCUMENT_VERIFIED",
@@ -242,6 +286,32 @@ export class DocumentsService {
         institutionUsers(w, inst.id),
         "DOCUMENT_REJECTED",
         { document: label, officer: userById(w, actor.id)?.name ?? "The officer", institution: inst.name, reason },
+        { applicationId: doc.applicationId },
+      );
+      await this.blockers.sync(uow, { institutionId: doc.institutionId });
+      uow.afterCommit.push(() => this.realtime.dashboardsChanged(inst.regionId));
+      return doc.id;
+    });
+  }
+
+  /**
+   * The file alone cannot settle it (land, buildings, labs, anything physical): the document goes for
+   * inspection on site. It stays unverified until someone who inspected it verifies or rejects it.
+   */
+  async refer(actor: Actor, id: string, body: ReferDocumentBody) {
+    return this.prisma.work(async (uow) => {
+      const w = await loadWorld(uow.tx, this.clock.nowIso());
+      const doc = this.reviewable(w, actor, id);
+      if (doc.referredAt) throw conflict("This document is already waiting for an inspection", "ALREADY_REFERRED");
+      await uow.tx.document.update({ where: { id: doc.id }, data: { referredBy: actor.id, referredAt: this.clock.now(), referReason: body.reason } });
+      await this.audit.write(uow.tx, { actorId: actor.id, action: "DOCUMENT_REFERRED", entityType: "DOCUMENT", entityId: doc.id, after: { reason: body.reason } });
+      const inst = institutionOf(w, doc.institutionId);
+      const reason = /[.!?]$/.test(body.reason) ? body.reason : `${body.reason}.`;
+      await this.notifications.notify(
+        uow,
+        [regionalOfficer(w, inst.regionId), ...institutionUsers(w, inst.id)],
+        "DOCUMENT_REFERRED",
+        { document: handbookDocumentFor(doc.fileName)?.label ?? DOC_TYPE_LABEL[doc.docType], officer: userById(w, actor.id)?.name ?? "The officer", institution: inst.name, reason },
         { applicationId: doc.applicationId },
       );
       await this.blockers.sync(uow, { institutionId: doc.institutionId });

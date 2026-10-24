@@ -23,4 +23,4 @@ pnpm dev:ai       # http://localhost:8000, docs at /ai/docs, reloads on save
 pnpm test:ai
 ```
 
-Tesseract is optional locally (install it and put `tesseract` on PATH to read scans). The Docker image includes it.
+Tesseract is optional locally (install it and put `tesseract` on PATH to read scans, or set `TESSERACT_CMD` to the full path of `tesseract.exe`). On Windows: `winget install UB-Mannheim.TesseractOCR`. Pages in Hindi or Tamil are detected by script and read with `hin+eng` or `tam+eng` when those language packs are installed (`OCR_LANGS` forces a choice, e.g. `eng+hin`). The Docker image includes it.

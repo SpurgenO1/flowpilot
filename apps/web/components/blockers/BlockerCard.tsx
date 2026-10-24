@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { ROLE_LABEL, RULE_LABEL, type Blocker, type BlockerRule } from "@flowpilot/shared";
 import type { ReactNode } from "react";
+import { OpenFile } from "@/components/documents/DocumentList";
 import { Pin } from "@/components/paper/marks";
 import { fmtShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,20 @@ export function BlockerCard({ blocker, actions, className }: { blocker: Blocker;
         <dt className="text-ink-3">Next action</dt>
         <dd className="font-medium text-ink">{blocker.nextAction}</dd>
       </dl>
+      {blocker.evidence.length > 0 && (
+        <div className="mt-3 border-t border-dashed border-rule-2 pt-2.5">
+          <div className="caps mb-1">Based on</div>
+          <ul className="space-y-1 text-[12.5px]">
+            {blocker.evidence.map((e) => (
+              <li key={`${e.label}:${e.detail}`} className="flex flex-wrap items-center gap-x-2">
+                <span className="text-ink-3">{e.label}:</span>
+                <span className="min-w-0 text-ink-2">{e.detail}</span>
+                {e.documentId && <OpenFile id={e.documentId} label="Open" />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {actions && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-[#e3d2a8] pt-3">{actions}</div>}
     </div>
   );

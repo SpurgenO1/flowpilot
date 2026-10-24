@@ -69,3 +69,45 @@ def test_classify():
     assert classify("This deed of lease between the lessor and lessee")[0] == "LEASE_DEED"
     assert classify("No Objection Certificate from the Fire and Rescue department")[0] == "FIRE_NOC"
     assert classify("nothing useful", "EVIDENCE") == ("EVIDENCE", 0.5)
+
+
+def test_clean_text_fixes_letters_read_inside_numbers():
+    raw = "Valid  till   3l/O3/2O56\n\n  Issued\u00a0by \u2013 Fire  Service  "
+    assert engines.clean_text(raw) == "Valid till 31/03/2056\nIssued by - Fire Service"
+
+
+def test_qr_code_on_a_certificate_is_decoded():
+    import cv2
+    from PIL import Image
+
+    url = "https://tnfrs.tn.gov.in/verify/NOC-2026-1182"
+    qr = cv2.QRCodeEncoder.create().encode(url)
+    image = Image.fromarray(cv2.resize(qr, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)).convert("RGB")
+    assert engines.find_qr([image]) == [url]
+
+
+def test_hindi_fire_noc_fields():
+    text = "अग्नि अनापत्ति प्रमाण पत्र\nजारीकर्ता: उत्तर प्रदेश अग्निशमन एवं आपात सेवा\nपरिसर: गंगा इंजीनियरिंग महाविद्यालय, लखनऊ\nजारी करने की तिथि: 14/08/2026\nयह प्रमाण पत्र 31/07/2027 तक वैध है।"
+    result = build_result(engines.Extracted(text, "TESSERACT", 0.9), "noc.png", "FIRE_NOC", "", TODAY)
+    f = fields(result)
+    assert result["docTypeGuess"] == "FIRE_NOC"
+    assert f["issuedBy"]["value"] == "उत्तर प्रदेश अग्निशमन एवं आपात सेवा"
+    assert f["premises"]["value"] == "गंगा इंजीनियरिंग महाविद्यालय, लखनऊ"
+    assert f["validUntil"]["value"] == "2027-07-31"
+
+
+def test_tamil_fire_noc_fields():
+    raw = "தீ தடையில்லா சான்றிதழ்\u200c\nவழங்கியவர்\u200c: தமிழ்நாடு தீயணைப்பு மற்றும்\u200c மீட்புப்\u200c பணிகள்\u200c துறை\nவளாகம்\u200c: காவேரி பொறியியல்\u200c கல்லூரி\nஇந்த சான்றிதழ்\u200c 31/07/2027 வரை செல்லுபடியாகும்\u200c."
+    result = build_result(engines.Extracted(engines.clean_text(raw), "TESSERACT", 0.9), "noc.png", "FIRE_NOC", "", TODAY)
+    f = fields(result)
+    assert result["docTypeGuess"] == "FIRE_NOC"
+    assert f["issuedBy"]["value"] == "தமிழ்நாடு தீயணைப்பு மற்றும் மீட்புப் பணிகள் துறை"
+    assert f["premises"]["value"] == "காவேரி பொறியியல் கல்லூரி"
+    assert f["validUntil"]["value"] == "2027-07-31"
+
+
+def test_dates_on_a_hindi_page_come_from_the_english_pass():
+    hindi = "जारी करने की तिथि: 4/08/2026\nयह प्रमाण पत्र 3/07/2027 तक वैध है।"
+    english = "ORT He HI fata: 14/08/2026\nUe WAM UF 31/07/2027 aw ae Bl"
+    assert engines._dates_from(english, hindi) == "जारी करने की तिथि: 14/08/2026\nयह प्रमाण पत्र 31/07/2027 तक वैध है।"
+    assert engines._dates_from("only 14/08/2026", hindi) == hindi  # different count: leave it alone

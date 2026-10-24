@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { ApplicationTypeBody, ClockAdvanceBody, RouteTemplateBody, ScoreSettingsBody, SlaRuleBody, UserBody, UserPatch } from "@flowpilot/shared";
+import { ApplicationTypeBody, ClockAdvanceBody, OcrCorrectionToggle, RouteTemplateBody, ScoreSettingsBody, SlaRuleBody, UserBody, UserPatch } from "@flowpilot/shared";
 import type { z } from "zod";
 import { Can, CurrentUser, Roles, type Actor } from "../../common/auth";
 import { ApiZodBody, ZBody } from "../../common/zod";
@@ -31,6 +31,21 @@ export class AdminController {
   @ApiZodBody(RouteTemplateBody)
   saveRoute(@CurrentUser() user: Actor, @Param("id") id: string, @ZBody(RouteTemplateBody) body: RouteTemplateBody) {
     return this.admin.saveRoute(user, body, id);
+  }
+
+  /** How the OCR is doing and what it has learned from officers' corrections. */
+  @Get("ocr-learning")
+  @Roles("ADMIN")
+  ocrLearning() {
+    return this.admin.ocrLearning();
+  }
+
+  @Post("ocr-learning/toggle")
+  @HttpCode(200)
+  @Roles("ADMIN")
+  @ApiZodBody(OcrCorrectionToggle)
+  toggleOcrCorrection(@CurrentUser() user: Actor, @ZBody(OcrCorrectionToggle) body: OcrCorrectionToggle) {
+    return this.admin.toggleOcrCorrection(user, body);
   }
 
   @Get("application-types")

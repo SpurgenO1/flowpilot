@@ -20,7 +20,7 @@ def test_ocr_endpoint_matches_the_shared_schema():
     )
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"engine", "docTypeGuess", "confidence", "fields"}
+    assert set(body) == {"engine", "docTypeGuess", "confidence", "fields", "qr"}
     assert all(set(f) == {"key", "label", "value", "confidence"} for f in body["fields"])
     assert {f["key"]: f["value"] for f in body["fields"]}["validUntil"] == "2056-03-31"
 

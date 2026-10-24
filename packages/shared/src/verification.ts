@@ -1,5 +1,7 @@
 import { APH_REQUIREMENTS, aphFileMatches, type AphDocument } from "./aph";
 import type { DocType } from "./enums";
+import { DOC_TYPE_LABEL } from "./labels";
+import type { OcrResult } from "./schemas/compliance";
 
 /*
   What an officer must confirm before a document counts as verified. The web
@@ -78,7 +80,65 @@ const HANDBOOK_DOCUMENTS: AphDocument[] = APH_REQUIREMENTS.flatMap((r) => r.docu
 /** The handbook document a file was uploaded for, if it came through the handbook form. */
 export const handbookDocumentFor = (fileName: string) => HANDBOOK_DOCUMENTS.find((d) => aphFileMatches(d, fileName));
 
-export function verificationChecksFor(doc: { docType: DocType; fileName: string }): string[] {
+/** Below this confidence an OCR reading is in doubt and the officer must check that value by hand. */
+export const OCR_DOUBT_BELOW = 0.85;
+
+/** Issuers' verification portals an officer may rely on when a certificate's QR code links to them. */
+export const APPROVED_PORTALS = ["gov.in", "nic.in", "aicte-india.org", "aicte.gov.in", "ugc.ac.in"];
+
+export interface QrLink {
+  url: string;
+  host: string;
+  approved: boolean;
+}
+
+/** The web links among a document's QR codes, marked approved when they point to an issuer's official portal. */
+export function qrLinks(ocr: OcrResult | null | undefined): QrLink[] {
+  return (ocr?.qr ?? []).flatMap((text) => {
+    try {
+      const u = new URL(text.trim());
+      if (u.protocol !== "https:" && u.protocol !== "http:") return [];
+      const host = u.hostname.toLowerCase();
+      return [{ url: u.href, host, approved: APPROVED_PORTALS.some((d) => host === d || host.endsWith(`.${d}`)) }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Whatever the OCR was unsure of becomes something the officer checks by hand. */
+function ocrChecks(docType: DocType, ocr: OcrResult): string[] {
+  if (ocr.engine === "MOCK") return ["The OCR could not read this file, so I typed every detail below from the document itself"];
+  const checks: string[] = [];
+  if (ocr.docTypeGuess !== docType)
+    checks.push(`The OCR thinks this reads like a ${DOC_TYPE_LABEL[ocr.docTypeGuess].toLowerCase()}; I confirmed it really is the ${DOC_TYPE_LABEL[docType].toLowerCase()}`);
+  for (const f of ocr.fields.filter((f) => f.confidence < OCR_DOUBT_BELOW))
+    checks.push(`The OCR was unsure of “${f.label}” (${Math.round(f.confidence * 100)}%); I compared it with the document and corrected it if needed`);
+  return checks;
+}
+
+/** Is it genuine? The issuer's portal through its QR code, then the digital signature, then a manual check. */
+function authenticityCheck(ocr: OcrResult | null): string {
+  const portal = qrLinks(ocr).find((l) => l.approved);
+  if (portal) return `I opened the QR code's link on ${portal.host} and the record there matches this document`;
+  if (ocr?.signature) return `The digital signature${ocr.signature.signer ? ` of ${ocr.signature.signer}` : ""} shows as valid when the PDF is opened in a PDF reader`;
+  return "No approved-portal QR code or digital signature, so I checked it is genuine by hand: seal, signature and reference number, or confirmed with the issuer";
+}
+
+/** Added once a document has been sent for inspection: it can only be settled by what was seen on site. */
+export const INSPECTED_CHECK = "It was checked in person at an inspection, and what was found on site matches the document";
+
+export function verificationChecksFor(doc: { docType: DocType; fileName: string; ocr?: OcrResult | null; referred?: boolean }): string[] {
   const aph = handbookDocumentFor(doc.fileName);
-  return [...new Set([...EVERY_DOCUMENT, ...BY_TYPE[doc.docType], ...(aph ? (BY_APH_DOCUMENT[aph.key] ?? []) : [])])];
+  const ocr = doc.ocr ?? null;
+  return [
+    ...new Set([
+      ...EVERY_DOCUMENT,
+      ...BY_TYPE[doc.docType],
+      ...(aph ? (BY_APH_DOCUMENT[aph.key] ?? []) : []),
+      ...(ocr ? ocrChecks(doc.docType, ocr) : []),
+      ...(doc.docType === "EVC_REPORT" ? [] : [authenticityCheck(ocr)]),
+      ...(doc.referred ? [INSPECTED_CHECK] : []),
+    ]),
+  ];
 }

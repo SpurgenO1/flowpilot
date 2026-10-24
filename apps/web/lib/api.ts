@@ -85,7 +85,10 @@ export async function api<S extends z.ZodType | undefined = undefined>(
     const parsed = ApiErrorBody.safeParse(raw);
     const err = parsed.success ? parsed.data : null;
     // a 5xx without the API's error body came from the proxy in front of it: the API itself is not answering
-    const fallback = res.status >= 500 ? SERVER_DOWN : `Request failed (${res.status})`;
+    const fallback =
+      res.status >= 500 ? SERVER_DOWN
+      : res.status === 429 ? (path.startsWith("/auth/") ? "Too many sign-in attempts. Wait a minute, then try again." : "Too many requests. Wait a minute, then try again.")
+      : `Request failed (${res.status})`;
     throw new ApiError(res.status, err?.message ?? fallback, err?.code ?? (res.status >= 500 ? "UNREACHABLE" : undefined), err?.details);
   }
   const data = await res.json();

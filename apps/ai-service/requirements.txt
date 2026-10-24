@@ -7,3 +7,5 @@ pypdf==6.21.1
 pypdfium2==5.14.0
 pytesseract==0.3.13
 pillow==11.3.0
+# QR codes on certificates (find_qr); without it QR reading is skipped
+opencv-python-headless==4.10.0.84

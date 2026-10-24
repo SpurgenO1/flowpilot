@@ -2,9 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import { DOC_TYPE_LABEL, EXPIRING_DOC_TYPES, STAGE_LABEL, type DeadlineJobReport, type EntityType, type MessageTemplate, type SlaEntity } from "@flowpilot/shared";
 import { daysBetween, fmtDate } from "../../common/dates";
 import { PrismaService, type Uow } from "../../common/prisma.service";
-import { institutionOf, isActive, loadWorld, today, userById, validityStatus, type World } from "../../common/world";
+import { currentDocuments, institutionOf, isActive, loadWorld, setting, today, userById, validityStatus, type World } from "../../common/world";
 import { AuditService } from "../audit/audit.service";
 import { BlockersService } from "../blockers/blockers.service";
+import { StorageService } from "../documents/storage.service";
 import { ClockService } from "../clock/clock.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { officerFor, regionalOfficer, resolveTargets } from "../notifications/people";
@@ -121,7 +122,34 @@ export class DeadlineService {
     private readonly blockers: BlockersService,
     private readonly queues: QueueService,
     private readonly realtime: RealtimeService,
+    private readonly storage: StorageService,
   ) {}
+
+  /**
+   * Retention (Admin > Score weights): stored files past their keeping period are removed. The document
+   * record, its SHA-256 and the audit trail stay for good, so what was filed can still be proven.
+   * Files leave storage only after the transaction commits.
+   */
+  private async applyRetention(uow: Uow, w: World) {
+    const t = today(w);
+    const rejectedDays = setting(w, "retention.rejectedFileDays", 365);
+    const closedDays = Math.round(setting(w, "retention.closedCaseYears", 8) * 365.25);
+    const closedOn = new Map(w.applications.filter((a) => a.decision || a.status === "WITHDRAWN").map((a) => [a.id, (a.decision?.decidedAt ?? a.submittedAt).slice(0, 10)]));
+    const inUse = new Set(w.institutions.flatMap((i) => currentDocuments(w, i.id).map((c) => c.doc.id)));
+    const due = w.documents.flatMap((d) => {
+      if (d.purgedAt || inUse.has(d.id)) return [];
+      if (d.rejectedAt && daysBetween(d.rejectedAt, t) > rejectedDays) return [{ d, rule: `rejected more than ${rejectedDays} day${rejectedDays === 1 ? "" : "s"} ago` }];
+      const closed = d.applicationId ? closedOn.get(d.applicationId) : undefined;
+      if (closed && daysBetween(closed, t) > closedDays) return [{ d, rule: `case closed more than ${setting(w, "retention.closedCaseYears", 8)} years ago` }];
+      return [];
+    });
+    for (const { d, rule } of due) {
+      await uow.tx.document.update({ where: { id: d.id }, data: { purgedAt: this.clock.now() } });
+      await this.audit.write(uow.tx, { actorId: null, action: "DOCUMENT_PURGED", entityType: "DOCUMENT", entityId: d.id, after: { fileName: d.fileName, sha256: d.sha256, rule } });
+      uow.afterCommit.push(() => this.storage.delete(d.fileKey).catch((e) => this.log.warn(`could not remove ${d.fileKey}: ${(e as Error).message}`)));
+    }
+    return due.length;
+  }
 
   /** Statuses that follow from the date alone: overdue undertakings, expiring documents, late EVC scheduling. */
   private async updateStatuses(uow: Uow, w: World) {
@@ -173,6 +201,7 @@ export class DeadlineService {
       let notificationsSent = 0;
       const w = await loadWorld(uow.tx, this.clock.nowIso());
       await this.updateStatuses(uow, w);
+      const filesPurged = await this.applyRetention(uow, w);
       const t = today(w);
       const items = tracked(w);
 
@@ -253,7 +282,7 @@ export class DeadlineService {
       const { opened, cleared } = await this.blockers.sync(uow);
       await this.refreshScores(uow);
       uow.afterCommit.push(() => this.realtime.dashboardsChanged());
-      return { ranAt: this.clock.nowIso(), remindersSent, escalationsRaised, blockersOpened: opened, blockersCleared: cleared, notificationsSent };
+      return { ranAt: this.clock.nowIso(), remindersSent, escalationsRaised, blockersOpened: opened, blockersCleared: cleared, notificationsSent, filesPurged };
     });
     await this.queues.saveLastJob(report);
     if (report.escalationsRaised || report.remindersSent) this.log.log(`reminders ${report.remindersSent}, escalations ${report.escalationsRaised}, blockers +${report.blockersOpened}/-${report.blockersCleared}`);

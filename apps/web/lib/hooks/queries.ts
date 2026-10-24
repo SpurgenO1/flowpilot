@@ -14,6 +14,7 @@ import {
   NotificationsResponse,
   Pendency,
   RouteTemplate,
+  OcrLearningReport,
   ScoreSetting,
   SlaRule,
   Undertaking,
@@ -140,6 +141,8 @@ export const useSlaRules = () => useQuery({ queryKey: ["admin", "sla-rules"], qu
 
 export const useScoreSettings = () =>
   useQuery({ queryKey: ["admin", "score-settings"], queryFn: () => api("/admin/score-settings", { schema: z.array(ScoreSetting) }) });
+
+export const useOcrLearning = () => useQuery({ queryKey: ["admin", "ocr-learning"], queryFn: () => api("/admin/ocr-learning", { schema: OcrLearningReport }) });
 
 export const useUsers = () => useQuery({ queryKey: ["admin", "users"], queryFn: () => api("/admin/users", { schema: z.array(User) }) });
 

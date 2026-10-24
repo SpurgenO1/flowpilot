@@ -114,6 +114,23 @@ export function localOcr(file: { name: string; bytes: Uint8Array }, docType: Doc
   return { engine: "MOCK", docTypeGuess: docType, confidence: Math.min(...fields.map((f) => f.confidence)), fields };
 }
 
+/**
+ * A PDF digital signature, if the file carries one. A signed PDF always keeps its signature dictionary
+ * (with /ByteRange) uncompressed, so a byte scan finds it. Whether the signature is valid is checked
+ * by the officer in a PDF reader; this only says one is there and whose it claims to be.
+ */
+export function pdfSignature(bytes: Uint8Array): OcrResult["signature"] {
+  const head = new TextDecoder().decode(bytes.subarray(0, 5));
+  if (head !== "%PDF-") return null;
+  const text = Buffer.from(bytes).toString("latin1");
+  const at = text.indexOf("/ByteRange");
+  if (at < 0) return null;
+  const dict = text.slice(Math.max(0, at - 3000), at + 3000);
+  const signer = dict.match(/\/Name\s*\(([^)]{1,120})\)/)?.[1] ?? null;
+  const m = dict.match(/\/M\s*\(D:(\d{4})(\d{2})(\d{2})/);
+  return { signer, signedAt: m ? `${m[1]}-${m[2]}-${m[3]}` : null };
+}
+
 /** Cached case summary: the same facts the LLM would get, written as plain sentences. */
 export function cachedSummary(f: ReturnType<typeof caseFacts>) {
   const p = [`${f.institution} applied for ${f.applicationType.toLowerCase()}${f.intake ? ` (intake ${f.intake})` : ""} on ${f.submittedOn}. The type maps to the “${f.route}” route.`];

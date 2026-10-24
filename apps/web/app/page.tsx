@@ -64,6 +64,7 @@ const EXAMPLE: Blocker = {
   appNo: null,
   raisedAt: "2026-10-09T08:00:00.000Z",
   clearedAt: null,
+  evidence: [{ label: "Undertaking", detail: "“Renew the Fire NOC before it lapses”, due 27 Sep 2026", documentId: null }],
 };
 
 function HeroDesk() {
