@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlusIcon, NotePencilIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
+import { CalendarPlusIcon, NotePencilIcon, UsersThreeIcon } from "@phosphor-icons/react/dist/ssr";
 import { EVC_LABEL, istDate, type EvcRecommendation, type EvcVisit } from "@flowpilot/shared";
 import { useState } from "react";
 import { Avatar, LevelTag } from "@/components/paper/marks";
@@ -28,8 +28,8 @@ export function ScheduleForm({ visit }: { visit: EvcVisit }) {
   const members = useEvcMembers();
   const [date, setDate] = useState(addDays(now, 7));
   const [panel, setPanel] = useState<string[]>([]);
-  const [extra, setExtra] = useState("");
   const toggle = (name: string) => setPanel((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
+  const short = Math.max(0, 3 - panel.length);
   return (
     <form
       className="space-y-3"
@@ -38,7 +38,11 @@ export function ScheduleForm({ visit }: { visit: EvcVisit }) {
         schedule.mutate({ scheduledOn: date, members: panel });
       }}
     >
-      <div className="caps">Panel (at least three)</div>
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="caps">Panel (at least three)</div>
+        <span className={cn("text-[12px] font-medium", short ? "text-watch-ink" : "text-ok-ink")}>{panel.length} picked</span>
+      </div>
+      {/* only registered EVC members: each one signs in later to file the visit report */}
       <div className="flex flex-wrap gap-1.5">
         {members.data?.map((m) => (
           <button
@@ -51,23 +55,8 @@ export function ScheduleForm({ visit }: { visit: EvcVisit }) {
             {m.name}
           </button>
         ))}
-        {panel
-          .filter((p) => !members.data?.some((m) => m.name === p))
-          .map((p) => (
-            <span key={p} className="inline-flex items-center gap-1 rounded-full border border-ink bg-ink px-2.5 py-1 text-[12px] text-sheet">
-              {p}
-              <button type="button" onClick={() => toggle(p)} aria-label={`Remove ${p}`}>
-                <XIcon className="size-3" />
-              </button>
-            </span>
-          ))}
       </div>
-      <div className="flex gap-2">
-        <Input placeholder="Add someone not in the list" value={extra} onChange={(e) => setExtra(e.target.value)} />
-        <Button type="button" variant="outline" disabled={extra.trim().length < 3} onClick={() => (toggle(extra.trim()), setExtra(""))}>
-          Add
-        </Button>
-      </div>
+      <p className="text-[12px] text-ink-3">Tap names to pick them. Someone missing from the list must first be added as an EVC member by the workflow administrator.</p>
       <label className="flex items-center gap-2 text-[13px] text-ink-2">
         Visit on
         <Input type="date" value={date} min={istDate(now)} onChange={(e) => setDate(e.target.value)} className="w-auto" />
@@ -75,6 +64,11 @@ export function ScheduleForm({ visit }: { visit: EvcVisit }) {
       <Button type="submit" className="w-full" disabled={panel.length < 3 || schedule.isPending}>
         <CalendarPlusIcon /> Confirm visit and notify the panel
       </Button>
+      {short > 0 && (
+        <p className="text-center text-[12.5px] text-watch-ink">
+          Pick {short} more panel member{short > 1 ? "s" : ""} to confirm the visit.
+        </p>
+      )}
     </form>
   );
 }
