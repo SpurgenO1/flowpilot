@@ -1,0 +1,15 @@
+# FlowPilot: Python packages (the AI service in apps/ai-service).
+#
+#   pip install -r requirements.txt
+#
+# Usually you do not run this by hand: `pnpm ai:setup` creates apps/ai-service/.venv and installs
+# these into it. pip only covers Python; Node.js, pnpm, Docker, Git and Tesseract are listed in
+# REQUIREMENTS.md with how to install each.
+#
+# Python 3.10 or newer (3.12 recommended).
+
+-r apps/ai-service/requirements.txt
+
+# For running the AI service's tests (pnpm test:ai). Remove this line on a server.
+pytest==8.4.2
+httpx==0.28.1

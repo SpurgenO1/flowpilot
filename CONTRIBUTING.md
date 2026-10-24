@@ -47,7 +47,9 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 bash scripts/setup.sh
 ```
 
-It checks your tools, installs packages, creates your local settings files, starts the database and other services in Docker, creates the tables and loads the demo data.
+It checks your tools, installs packages, creates your local settings files, starts the database and other services in Docker, creates the tables and loads the demo data. It also installs Tesseract with Hindi and Tamil so scanned certificates can be read (optional: if it cannot, it says why and carries on). Afterwards, close and reopen VS Code so it sees Tesseract; `tesseract --list-langs` should list eng, hin, osd and tam.
+
+Already set up before Tesseract was added? Run the script again (it keeps your settings files but rebuilds the demo data), or install it by hand as described in `apps/ai-service/README.md`.
 
 ## 4. Every working day
 

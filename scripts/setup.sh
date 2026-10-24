@@ -47,6 +47,32 @@ pnpm --filter @flowpilot/api db:seed
 step "AI service (optional)"
 node scripts/ai.mjs setup || printf '\033[33m%s\033[0m\n' "Skipped. FlowPilot works without it; run 'pnpm ai:setup' later."
 
+step "Tesseract OCR with Hindi and Tamil (optional: reads scanned certificates)"
+warn() { printf '\033[33m%s\033[0m\n' "$1"; }
+# sudo only when it will not stop to ask for a password; otherwise say what to run
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; elif sudo -n true 2>/dev/null; then sudo "$@"; else return 1; fi; }
+apt_pkgs="tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin tesseract-ocr-tam tesseract-ocr-osd"
+tess_langs() { if has tesseract; then tesseract --list-langs 2>/dev/null | tail -n +2 | tr -d '\r'; fi; }
+has_langs() { local l; l=$(tess_langs); grep -qx hin <<<"$l" && grep -qx tam <<<"$l"; }
+
+if has_langs; then
+  :
+elif [ "$(uname -s)" = Darwin ] && has brew; then
+  brew install tesseract tesseract-lang || warn "brew could not install it; run: brew install tesseract tesseract-lang"
+elif has apt-get; then
+  { as_root apt-get update -qq && as_root apt-get install -y $apt_pkgs; } || warn "Run this to install it: sudo apt-get update && sudo apt-get install $apt_pkgs"
+elif [ -n "${WINDIR:-}" ]; then
+  warn "On Windows, run scripts\\setup.ps1 in PowerShell instead: it installs Tesseract with Hindi and Tamil."
+else
+  warn "Install Tesseract with the Hindi (hin) and Tamil (tam) languages from https://tesseract-ocr.github.io/tessdoc/Installation.html"
+fi
+
+if has_langs; then
+  printf '\033[32m%s\033[0m\n' "Tesseract ready: $(tess_langs | paste -sd, -)"
+else
+  warn "Skipped. FlowPilot works without it (scans are typed in by hand)."
+fi
+
 printf '\n\033[32mAll set. Start working with:\033[0m\n'
 echo "  pnpm dev           web on http://localhost:3000, API on http://localhost:4000"
 echo "  pnpm dev:worker    (second terminal) deadline job, emails"

@@ -35,7 +35,7 @@ PostgreSQL is published on host port **5433** (not 5432), so it does not clash w
 
 ## Run for development
 
-**Team members: start with [CONTRIBUTING.md](CONTRIBUTING.md)** (tools to install, daily commands, who works where, how we share code).
+**Team members: start with [CONTRIBUTING.md](CONTRIBUTING.md)** (tools to install, daily commands, who works where, how we share code). Everything the project needs, with versions, is listed in [REQUIREMENTS.md](REQUIREMENTS.md); the Python packages are in [requirements.txt](requirements.txt).
 
 Short version, with Docker Desktop running:
 

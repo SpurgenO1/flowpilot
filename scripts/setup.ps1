@@ -52,6 +52,57 @@ Step "AI service (optional)"
 node scripts/ai.mjs setup
 if ($LASTEXITCODE -ne 0) { Write-Host "Skipped. FlowPilot works without it; run 'pnpm ai:setup' later." -ForegroundColor Yellow }
 
+Step "Tesseract OCR with Hindi and Tamil (optional: reads scanned certificates)"
+try {
+  $exe = (Get-Command tesseract -ErrorAction SilentlyContinue).Source
+  if (-not $exe) { $exe = @("C:\Program Files\Tesseract-OCR\tesseract.exe", "D:\Tesseract-OCR\tesseract.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+  if (-not $exe) {
+    if (-not (Has "winget")) { throw "winget is not available. Install Tesseract from https://github.com/UB-Mannheim/tesseract/wiki" }
+    Write-Host "Installing Tesseract (about 50 MB)..."
+    winget install --id UB-Mannheim.TesseractOCR --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
+    $exe = "C:\Program Files\Tesseract-OCR\tesseract.exe"
+    if (-not (Test-Path $exe)) { throw "the Tesseract installer did not finish" }
+  }
+  $tessHome = Split-Path -Parent $exe
+
+  # On PATH for new terminals (the AI service finds it there) and for the rest of this script.
+  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  if (-not (($userPath -split ";") -contains $tessHome)) {
+    [Environment]::SetEnvironmentVariable("Path", "$userPath;$tessHome", "User")
+    Write-Host "added $tessHome to your PATH"
+  }
+  if (-not (($env:Path -split ";") -contains $tessHome)) { $env:Path += ";$tessHome" }
+
+  # Language packs go into Tesseract's own folder. Without admin rights there (Program Files),
+  # they go into a folder of the user's own that TESSDATA_PREFIX points Tesseract at; that folder
+  # must hold every language, so the installed ones are copied along.
+  $tessdata = [Environment]::GetEnvironmentVariable("TESSDATA_PREFIX", "User")
+  if (-not $tessdata) { $tessdata = Join-Path $tessHome "tessdata" }
+  $probe = Join-Path $tessdata ".flowpilot-write-test"
+  try { [IO.File]::WriteAllText($probe, ""); Remove-Item $probe } catch {
+    $own = Join-Path $env:LOCALAPPDATA "FlowPilot\tessdata"
+    New-Item -ItemType Directory -Force $own | Out-Null
+    Copy-Item (Join-Path $tessdata "*.traineddata") $own -ErrorAction SilentlyContinue
+    [Environment]::SetEnvironmentVariable("TESSDATA_PREFIX", $own, "User")
+    $env:TESSDATA_PREFIX = $own
+    Write-Host "no write access to $tessdata (needs admin); language packs kept in $own instead"
+    $tessdata = $own
+  }
+  foreach ($lang in "hin", "tam") {
+    $file = Join-Path $tessdata "$lang.traineddata"
+    if (Test-Path $file) { continue }
+    Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata/raw/main/$lang.traineddata" -OutFile $file -UseBasicParsing
+    Write-Host "added language: $lang"
+  }
+
+  $langs = (& $exe --list-langs | Select-Object -Skip 1) -join ", "
+  Write-Host "Tesseract ready: $langs" -ForegroundColor Green
+  Write-Host "Close and reopen VS Code and your terminals so they see it."
+} catch {
+  Write-Host "Skipped: $($_.Exception.Message)" -ForegroundColor Yellow
+  Write-Host "FlowPilot works without it (scans are typed in by hand). See apps/ai-service/README.md to install it later." -ForegroundColor Yellow
+}
+
 Write-Host ""
 Write-Host "All set. Start working with:" -ForegroundColor Green
 Write-Host "  pnpm dev           web on http://localhost:3000, API on http://localhost:4000"
