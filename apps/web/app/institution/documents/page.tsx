@@ -16,7 +16,7 @@ export default function InstitutionDocuments() {
       />
       <section>
         <SectionHead kicker="On file" title="Your documents" />
-        <div className="sheet mt-4 px-5 py-1">{isLoading ? <Loading rows={3} className="py-4" /> : <DocumentList docs={data ?? []} canVerify={false} />}</div>
+        <div className="sheet mt-4 px-5 py-1">{isLoading ? <Loading rows={3} className="py-4" /> : <DocumentList docs={data ?? []} canVerify={false} canUpload />}</div>
       </section>
       <section className="max-w-xl">
         <SectionHead kicker="New upload" title="Add a lease deed" />

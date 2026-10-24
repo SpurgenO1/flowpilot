@@ -24,7 +24,7 @@ describe("compliance score = 100 − 10·overdue undertakings − 15·expired do
 
   it("an expired current document takes 15", () => {
     const w = world({
-      documents: [{ id: "d-1", institutionId: "i-kaveri", applicationId: null, undertakingId: null, docType: "LEASE_DEED", fileName: "lease.pdf", fileKey: "k", sha256: "x", ocrData: null, uploadedAt: "2025-01-01T00:00:00.000Z", uploadedBy: "u-kaveri", verifiedBy: "u-rd", verifiedAt: "2025-01-03T00:00:00.000Z" }],
+      documents: [{ id: "d-1", institutionId: "i-kaveri", applicationId: null, undertakingId: null, docType: "LEASE_DEED", fileName: "lease.pdf", fileKey: "k", sha256: "x", ocrData: null, uploadedAt: "2025-01-01T00:00:00.000Z", uploadedBy: "u-kaveri", verifiedBy: "u-rd", verifiedAt: "2025-01-03T00:00:00.000Z", review: null, rejectedBy: null, rejectedAt: null, rejectReason: null }],
       documentValidity: [{ id: "v-1", documentId: "d-1", validFrom: "2025-01-01", validUntil: "2026-10-01", status: "EXPIRED", renewsDocumentId: null }],
     });
     expect(compliance(w, institutions[0]).score).toBe(100 - 15 - 15);

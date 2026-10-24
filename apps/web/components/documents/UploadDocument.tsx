@@ -1,7 +1,7 @@
 "use client";
 
 import { CloudArrowUpIcon, FilePdfIcon, SparkleIcon } from "@phosphor-icons/react/dist/ssr";
-import { DOC_TYPE_LABEL, type DocType, type DocumentRecord } from "@flowpilot/shared";
+import { aphFileName, DOC_TYPE_LABEL, type DocType, type DocumentRecord } from "@flowpilot/shared";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fmtDate } from "@/lib/format";
@@ -20,6 +20,8 @@ export function UploadDocument({
   prompt,
   onUploaded,
   compact = false,
+  fileLabel,
+  pdfOnly = false,
 }: {
   docType: DocType;
   applicationId?: string;
@@ -28,6 +30,9 @@ export function UploadDocument({
   prompt?: string;
   onUploaded?: (doc: DocumentRecord) => void;
   compact?: boolean;
+  /** Names the stored file after a handbook requirement, so the case checklist can match it. */
+  fileLabel?: string;
+  pdfOnly?: boolean;
 }) {
   const upload = useUploadDocument();
   const input = useRef<HTMLInputElement>(null);
@@ -36,8 +41,9 @@ export function UploadDocument({
 
   const send = (file: File | undefined) => {
     if (!file) return;
+    const named = fileLabel ? new File([file], aphFileName({ label: fileLabel }, file.name), { type: file.type }) : file;
     upload.mutate(
-      { file, fields: { docType, applicationId, undertakingId, renewsDocumentId } },
+      { file: named, fields: { docType, applicationId, undertakingId, renewsDocumentId } },
       {
         onSuccess: (d) => {
           setDoc(d);
@@ -99,11 +105,11 @@ export function UploadDocument({
     >
       <CloudArrowUpIcon className="size-8 text-ink-3" />
       <p className="mt-2 text-[14px] font-medium text-ink">{prompt ?? `Drop the ${DOC_TYPE_LABEL[docType].toLowerCase()} here`}</p>
-      <p className="mt-0.5 text-[12px] text-ink-3">PDF or a clear photo, up to 10 MB. Dates are read for you.</p>
+      <p className="mt-0.5 text-[12px] text-ink-3">{pdfOnly ? "PDF only" : "PDF or a clear photo"}, up to 10 MB. Dates are read for you.</p>
       <Button className="mt-3" onClick={() => input.current?.click()} disabled={upload.isPending}>
         {upload.isPending ? "Reading the document…" : "Choose file"}
       </Button>
-      <input ref={input} type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" className="sr-only" onChange={(e) => send(e.target.files?.[0])} />
+      <input ref={input} type="file" accept={pdfOnly ? ".pdf" : ".pdf,.png,.jpg,.jpeg,.txt"} className="sr-only" onChange={(e) => send(e.target.files?.[0])} />
     </div>
   );
 }

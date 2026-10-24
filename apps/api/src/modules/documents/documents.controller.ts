@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
-import { EvidenceBody, ExpiringQuery, UndertakingsQuery, UploadDocumentFields, VerifyDocumentBody, VerifyUndertakingBody } from "@flowpilot/shared";
+import { EvidenceBody, ExpiringQuery, RejectDocumentBody, UndertakingsQuery, UploadDocumentFields, VerifyDocumentBody, VerifyUndertakingBody } from "@flowpilot/shared";
 import type { z } from "zod";
 import { Can, CurrentUser, type Actor } from "../../common/auth";
 import { badRequest } from "../../common/errors";
@@ -70,6 +70,16 @@ export class DocumentsController {
   @ApiZodBody(VerifyDocumentBody)
   async verify(@CurrentUser() user: Actor, @Param("id") id: string, @ZBody(VerifyDocumentBody) body: VerifyDocumentBody) {
     await this.documents.verify(user, id, body);
+    return this.documents.get(user, id);
+  }
+
+  /** The file is wrong or incomplete: the institution is told why and asked for a corrected copy. */
+  @Post(":id/reject")
+  @HttpCode(200)
+  @Can("VERIFY_EVIDENCE")
+  @ApiZodBody(RejectDocumentBody)
+  async reject(@CurrentUser() user: Actor, @Param("id") id: string, @ZBody(RejectDocumentBody) body: z.infer<typeof RejectDocumentBody>) {
+    await this.documents.reject(user, id, body);
     return this.documents.get(user, id);
   }
 }

@@ -131,6 +131,8 @@ export function toDocument(w: World, d: WDocument): DocumentRecord {
     ocr: d.ocrData,
     verifiedBy: ref(userById(w, d.verifiedBy)),
     verifiedAt: d.verifiedAt,
+    confirmedChecks: d.review?.confirmed ?? [],
+    rejection: d.rejectedAt ? { reason: d.rejectReason ?? "", failedChecks: d.review?.failed ?? [], by: ref(userById(w, d.rejectedBy)), at: d.rejectedAt } : null,
     validity: v
       ? { validFrom: v.validFrom, validUntil: v.validUntil, status: v.status, daysLeft: v.validUntil ? daysBetween(today(w), v.validUntil) : null, renewsDocumentId: v.renewsDocumentId }
       : null,

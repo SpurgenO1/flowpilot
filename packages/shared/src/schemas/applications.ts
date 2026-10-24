@@ -109,6 +109,11 @@ export const CreateApplicationBody = z.object({
   currentIntake: z.number().int().min(0).max(2000).optional(),
   proposedIntake: z.number().int().min(0).max(2000).optional(),
   remarks: z.string().trim().max(1000).optional(),
+  /** Answers to the Approval Process Handbook questions for this type (see aph.ts), kept in the application's details. */
+  answers: z
+    .record(z.string().max(40), z.union([z.string().trim().max(1000), z.number()]))
+    .refine((a) => Object.keys(a).length <= 40, "Too many answers")
+    .optional(),
 });
 export type CreateApplicationBody = z.infer<typeof CreateApplicationBody>;
 

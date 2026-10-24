@@ -1,15 +1,26 @@
 import { Injectable } from "@nestjs/common";
-import { EXPIRING_DOC_TYPES, type OcrResult, type UploadDocumentFields, type VerifyDocumentBody } from "@flowpilot/shared";
+import {
+  DOC_TYPE_LABEL,
+  EXPIRING_DOC_TYPES,
+  handbookDocumentFor,
+  verificationChecksFor,
+  type OcrResult,
+  type RejectDocumentBody,
+  type UploadDocumentFields,
+  type VerifyDocumentBody,
+} from "@flowpilot/shared";
 import { Prisma } from "@prisma/client";
 import type { Actor } from "../../common/auth";
 import { asDate, daysBetween } from "../../common/dates";
-import { ApiException, conflict, forbidden, notFound } from "../../common/errors";
+import { ApiException, badRequest, conflict, forbidden, notFound } from "../../common/errors";
 import { PrismaService } from "../../common/prisma.service";
-import { currentDocuments, institutionOf, loadWorld, today, validityStatus, visibleInstitution } from "../../common/world";
+import { currentDocuments, institutionOf, loadWorld, today, userById, validityStatus, visibleInstitution, type WDocument, type World } from "../../common/world";
 import { toDocument } from "../applications/mapper";
 import { AuditService, sha256 } from "../audit/audit.service";
 import { BlockersService } from "../blockers/blockers.service";
 import { ClockService } from "../clock/clock.service";
+import { NotificationsService } from "../notifications/notifications.service";
+import { institutionUsers } from "../notifications/people";
 import { RealtimeService } from "../notifications/realtime.service";
 import { AiClient } from "./ai.client";
 import { contentTypeFor, StorageService } from "./storage.service";
@@ -31,6 +42,7 @@ export class DocumentsService {
     private readonly storage: StorageService,
     private readonly ai: AiClient,
     private readonly realtime: RealtimeService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private world() {
@@ -68,6 +80,10 @@ export class DocumentsService {
     const w = await this.world();
     if (!doc || !visibleInstitution(w, actor, doc.institutionId)) throw notFound("Document");
     const url = await this.storage.signedUrl(doc.fileKey, doc.fileName);
+    // an officer may only verify a file they have actually opened (see verify)
+    if (actor.role === "SCRUTINY_OFFICER" || actor.role === "REGIONAL_OFFICER") {
+      await this.prisma.work((uow) => this.audit.write(uow.tx, { actorId: actor.id, action: "DOCUMENT_OPENED", entityType: "DOCUMENT", entityId: doc.id }));
+    }
     return { url, expiresAt: new Date(Date.now() + 300_000).toISOString() };
   }
 
@@ -129,14 +145,32 @@ export class DocumentsService {
     });
   }
 
-  async verify(actor: Actor, id: string, body: VerifyDocumentBody) {
-    if (!["SCRUTINY_OFFICER", "REGIONAL_OFFICER"].includes(actor.role)) throw forbidden("Only scrutiny or regional officers verify documents");
+  /** The officer in this region who may review this document, and the document itself, still open for review. */
+  private reviewable(w: World, actor: Actor, id: string): WDocument {
+    if (!["SCRUTINY_OFFICER", "REGIONAL_OFFICER"].includes(actor.role)) throw forbidden("Only scrutiny or regional officers review documents");
+    const doc = w.documents.find((d) => d.id === id);
+    if (!doc) throw notFound("Document");
+    if (actor.regionId !== institutionOf(w, doc.institutionId).regionId) throw forbidden("This document is outside your region");
+    if (doc.verifiedAt) throw conflict("This document is already verified", "ALREADY_VERIFIED");
+    if (doc.rejectedAt) throw conflict("This document was rejected; review the corrected copy the institution uploads", "ALREADY_REJECTED");
+    return doc;
+  }
+
+  /**
+   * An officer confirms the document after reading it: they must have opened the file, tick every item
+   * of the handbook checklist and confirm the validity date. `trusted` is for the demo seed only.
+   */
+  async verify(actor: Actor, id: string, body: VerifyDocumentBody, opts: { trusted?: boolean } = {}) {
     return this.prisma.work(async (uow) => {
       const w = await loadWorld(uow.tx, this.clock.nowIso());
-      const doc = w.documents.find((d) => d.id === id);
-      if (!doc) throw notFound("Document");
-      if (actor.regionId !== institutionOf(w, doc.institutionId).regionId) throw forbidden("This document is outside your region");
-      if (doc.verifiedAt) throw conflict("This document is already verified", "ALREADY_VERIFIED");
+      const doc = this.reviewable(w, actor, id);
+      const required = verificationChecksFor(doc);
+      if (!opts.trusted) {
+        const opened = await uow.tx.auditLog.findFirst({ where: { entityId: doc.id, action: "DOCUMENT_OPENED", actorId: actor.id }, select: { id: true } });
+        if (!opened) throw conflict("Open the document and read it before verifying it", "NOT_OPENED");
+        const missing = required.filter((c) => !body.checks.includes(c));
+        if (missing.length) throw badRequest(`Confirm every check before verifying. Not confirmed: “${missing[0]}”${missing.length > 1 ? ` and ${missing.length - 1} more` : ""}`, "CHECKS_INCOMPLETE");
+      }
       const before = doc.ocrData?.fields.map((f) => ({ key: f.key, value: f.value }));
       const ocr = doc.ocrData ? { ...doc.ocrData, fields: doc.ocrData.fields.map((f) => ({ ...f })) } : null;
       if (ocr) {
@@ -148,12 +182,21 @@ export class DocumentsService {
       const now = this.clock.now();
       await uow.tx.document.update({
         where: { id: doc.id },
-        data: { verifiedBy: actor.id, verifiedAt: now, ...(ocr ? { ocrData: ocr as unknown as Prisma.InputJsonValue } : {}) },
+        data: {
+          verifiedBy: actor.id,
+          verifiedAt: now,
+          review: { confirmed: opts.trusted ? required : required.filter((c) => body.checks.includes(c)), failed: [] },
+          ...(ocr ? { ocrData: ocr as unknown as Prisma.InputJsonValue } : {}),
+        },
       });
       const v = w.documentValidity.find((x) => x.documentId === doc.id);
       let validUntil: string | null = null;
       if (v) {
         validUntil = body.validUntil ?? ocr?.fields.find((f) => f.key === "validUntil")?.value ?? v.validUntil;
+        if (!opts.trusted) {
+          if (!validUntil) throw badRequest("Enter the validity date printed on the document", "NO_VALIDITY");
+          if (validUntil < today(w)) throw conflict(`This document expired on ${validUntil}. Reject it and ask for a current one.`, "EXPIRED");
+        }
         const status = validityStatus(w, { status: "VALID", validUntil });
         await uow.tx.documentValidity.update({ where: { id: v.id }, data: { validUntil: validUntil ? asDate(validUntil) : null, status } });
         if (v.renewsDocumentId) {
@@ -167,10 +210,42 @@ export class DocumentsService {
         entityType: "DOCUMENT",
         entityId: doc.id,
         before,
-        after: { fields: ocr?.fields.map((f) => ({ key: f.key, value: f.value })), validUntil },
+        after: { fields: ocr?.fields.map((f) => ({ key: f.key, value: f.value })), validUntil, checksConfirmed: opts.trusted ? required.length : body.checks.length },
       });
       await this.blockers.sync(uow, { institutionId: doc.institutionId });
       uow.afterCommit.push(() => this.realtime.dashboardsChanged(institutionOf(w, doc.institutionId).regionId));
+      return doc.id;
+    });
+  }
+
+  /** The file is wrong or incomplete: the institution is told why and uploads a corrected copy. */
+  async reject(actor: Actor, id: string, body: RejectDocumentBody) {
+    return this.prisma.work(async (uow) => {
+      const w = await loadWorld(uow.tx, this.clock.nowIso());
+      const doc = this.reviewable(w, actor, id);
+      const label = handbookDocumentFor(doc.fileName)?.label ?? DOC_TYPE_LABEL[doc.docType];
+      await uow.tx.document.update({
+        where: { id: doc.id },
+        data: { rejectedBy: actor.id, rejectedAt: this.clock.now(), rejectReason: body.reason, review: { confirmed: [], failed: body.failedChecks } },
+      });
+      await this.audit.write(uow.tx, {
+        actorId: actor.id,
+        action: "DOCUMENT_REJECTED",
+        entityType: "DOCUMENT",
+        entityId: doc.id,
+        after: { reason: body.reason, failedChecks: body.failedChecks },
+      });
+      const inst = institutionOf(w, doc.institutionId);
+      const reason = /[.!?]$/.test(body.reason) ? body.reason : `${body.reason}.`;
+      await this.notifications.notify(
+        uow,
+        institutionUsers(w, inst.id),
+        "DOCUMENT_REJECTED",
+        { document: label, officer: userById(w, actor.id)?.name ?? "The officer", institution: inst.name, reason },
+        { applicationId: doc.applicationId },
+      );
+      await this.blockers.sync(uow, { institutionId: doc.institutionId });
+      uow.afterCommit.push(() => this.realtime.dashboardsChanged(inst.regionId));
       return doc.id;
     });
   }

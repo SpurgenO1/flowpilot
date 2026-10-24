@@ -7,6 +7,7 @@ import {
   ClockState,
   DocumentRecord,
   EvcVisit,
+  RejectDocumentBody,
   RouteTemplate,
   ScoreSetting,
   SlaRule,
@@ -94,6 +95,9 @@ export const useUploadDocument = () =>
 
 export const useVerifyDocument = (id: string) =>
   useAction((b: VerifyDocumentBody) => api(`/documents/${id}/verify`, { method: "POST", body: b, schema: DocumentRecord }), () => "Document verified");
+
+export const useRejectDocument = (id: string) =>
+  useAction((b: z.input<typeof RejectDocumentBody>) => api(`/documents/${id}/reject`, { method: "POST", body: b, schema: DocumentRecord }), () => "Rejected; the institution has been told what to fix");
 
 export const useSubmitEvidence = (undertakingId: string) =>
   useAction((documentId: string) => api(`/undertakings/${undertakingId}/evidence`, { method: "POST", body: { documentId }, schema: Undertaking }), () => "Evidence sent to AICTE for verification");

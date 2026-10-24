@@ -132,7 +132,10 @@ export class WorkflowService {
       const submittedAt = this.clock.nowIso();
       const inRegion = w.applications.filter((a) => a.regionId === region.id).length;
       const details = Object.fromEntries(
-        Object.entries({ programme: body.programme, currentIntake: body.currentIntake, proposedIntake: body.proposedIntake, remarks: body.remarks }).filter(([, v]) => v !== undefined && v !== ""),
+        // handbook answers first, so they can never overwrite the core fields
+        Object.entries({ ...body.answers, programme: body.programme, currentIntake: body.currentIntake, proposedIntake: body.proposedIntake, remarks: body.remarks }).filter(
+          ([, v]) => v !== undefined && v !== "",
+        ),
       ) as Record<string, string | number>;
       const created = await uow.tx.application.create({
         data: {

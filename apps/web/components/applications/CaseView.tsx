@@ -15,6 +15,7 @@ import { useNow } from "@/lib/auth";
 import { fmtDate, fmtShort, relDays } from "@/lib/format";
 import { useApplication } from "@/lib/hooks/queries";
 import { ActionsPanel } from "./ActionsPanel";
+import { AphChecklist } from "./AphChecklist";
 import { NotingSheet } from "./NotingSheet";
 import { RiskMeter } from "./RiskMeter";
 import { RouteChip, StageTimeline } from "./StageTimeline";
@@ -188,6 +189,8 @@ export function CaseView({ id, portal }: { id: string; portal: Portal }) {
             )}
           </section>
 
+          <AphChecklist app={app} />
+
           {showEvc && visit && (
             <section>
               <SectionHead kicker="Module C" title="Expert Visit Committee" />
@@ -198,9 +201,9 @@ export function CaseView({ id, portal }: { id: string; portal: Portal }) {
           )}
 
           <section>
-            <SectionHead kicker="Module E · OCR with human verification" title="Documents" />
+            <SectionHead kicker="Module E · read and checked by an officer" title="Documents" />
             <div className="sheet mt-4 px-5 py-1">
-              <DocumentList docs={app.documents} canVerify={app.allowedActions.includes("VERIFY")} />
+              <DocumentList docs={app.documents} canVerify={app.allowedActions.includes("VERIFY")} canUpload={app.allowedActions.includes("UPLOAD")} />
             </div>
           </section>
 

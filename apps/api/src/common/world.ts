@@ -60,6 +60,7 @@ export interface WDocument {
   id: string; institutionId: string; applicationId: string | null; undertakingId: string | null; docType: DocType;
   fileName: string; fileKey: string; sha256: string; ocrData: OcrResult | null; uploadedAt: string; uploadedBy: string;
   verifiedBy: string | null; verifiedAt: string | null;
+  review: { confirmed: string[]; failed: string[] } | null; rejectedBy: string | null; rejectedAt: string | null; rejectReason: string | null;
 }
 export interface WValidity { id: string; documentId: string; validFrom: string | null; validUntil: string | null; status: DocValidityStatus; renewsDocumentId: string | null }
 export interface WBlocker {
@@ -155,6 +156,7 @@ export async function loadWorld(db: Db, now: string): Promise<World> {
       id: d.id, institutionId: d.institutionId, applicationId: d.applicationId, undertakingId: d.undertakingId, docType: d.docType, fileName: d.fileName,
       fileKey: d.fileKey, sha256: d.sha256, ocrData: (d.ocrData as OcrResult | null) ?? null, uploadedAt: iso(d.uploadedAt), uploadedBy: d.uploadedBy,
       verifiedBy: d.verifiedBy, verifiedAt: isoOrNull(d.verifiedAt),
+      review: (d.review as { confirmed: string[]; failed: string[] } | null) ?? null, rejectedBy: d.rejectedBy, rejectedAt: isoOrNull(d.rejectedAt), rejectReason: d.rejectReason,
     })),
     documentValidity: validity.map((v) => ({ id: v.id, documentId: v.documentId, validFrom: dateOnlyOrNull(v.validFrom), validUntil: dateOnlyOrNull(v.validUntil), status: v.status, renewsDocumentId: v.renewsDocumentId })),
     blockers: blockers.map((b) => ({
@@ -220,7 +222,11 @@ export function currentDocuments(w: World, institutionId: string): { doc: WDocum
 }
 
 export const pendingRenewal = (w: World, documentId: string) =>
-  w.documentValidity.find((v) => v.renewsDocumentId === documentId && !w.documents.find((d) => d.id === v.documentId)?.verifiedAt) ?? null;
+  w.documentValidity.find((v) => {
+    if (v.renewsDocumentId !== documentId) return false;
+    const renewal = w.documents.find((d) => d.id === v.documentId);
+    return !!renewal && !renewal.verifiedAt && !renewal.rejectedAt; // a rejected renewal is not pending
+  }) ?? null;
 
 /* ── Scope (ScopeGuard) ─────────────────────────────────────────── */
 

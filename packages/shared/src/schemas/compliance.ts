@@ -45,6 +45,9 @@ export const DocumentRecord = z.object({
   verifiedBy: Ref.nullable(),
   verifiedAt: IsoDateTime.nullable(),
   validity: DocumentValidity.nullable(),
+  /** The checklist items the officer confirmed when verifying. */
+  confirmedChecks: z.array(z.string()),
+  rejection: z.object({ reason: z.string(), failedChecks: z.array(z.string()), by: Ref.nullable(), at: IsoDateTime }).nullable(),
 });
 export type DocumentRecord = z.infer<typeof DocumentRecord>;
 
@@ -65,8 +68,17 @@ export type DocumentLink = z.infer<typeof DocumentLink>;
 export const VerifyDocumentBody = z.object({
   fields: z.array(z.object({ key: z.string(), value: z.string().min(1) })),
   validUntil: IsoDate.optional(),
+  /** Every item of verificationChecksFor(document), each confirmed by the officer. */
+  checks: z.array(z.string().max(300)).max(40),
 });
 export type VerifyDocumentBody = z.infer<typeof VerifyDocumentBody>;
+
+/** POST /documents/:id/reject — the file is wrong or incomplete; the institution uploads a corrected copy. */
+export const RejectDocumentBody = z.object({
+  reason: z.string().trim().min(10, "Say what is wrong so the institution can fix it (at least 10 characters)").max(1000),
+  failedChecks: z.array(z.string().max(300)).max(40).default([]),
+});
+export type RejectDocumentBody = z.infer<typeof RejectDocumentBody>;
 
 export const ExpiringQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(90) });
 

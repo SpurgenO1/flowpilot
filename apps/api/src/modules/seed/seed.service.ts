@@ -175,7 +175,7 @@ export class SeedService {
         ]);
         docId = await this.documents.upload(nodal(l.inst), { docType: "LEASE_DEED" }, { name: `land_lease_deed_valid_${until}.pdf`, bytes, mime: "application/pdf" }, { localOcr: true });
       });
-      on(at(l.uploadedAgo - 2), () => this.documents.verify(regional(regionKey(l.inst)), docId, { fields: [] }));
+      on(at(l.uploadedAgo - 2), () => this.documents.verify(regional(regionKey(l.inst)), docId, { fields: [], checks: [] }, { trusted: true }));
     }
 
     APPS.forEach((spec, n) => {

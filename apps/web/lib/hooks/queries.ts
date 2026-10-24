@@ -83,7 +83,7 @@ export const useDocuments = (enabled = true) =>
   useQuery({ queryKey: ["documents"], queryFn: () => api("/documents", { schema: z.array(DocumentRecord) }), enabled });
 
 /** A document the OCR read that no official has confirmed yet (the "To verify" list). */
-export const needsVerification = (d: DocumentRecord) => !d.verifiedAt && !!d.ocr;
+export const needsVerification = (d: DocumentRecord) => !d.verifiedAt && !d.rejection;
 
 /** An undertaking the institution still has to act on within 30 days (its home page and sidebar). */
 export const isOpenUndertaking = (u: Undertaking) => ["PENDING", "OVERDUE", "REJECTED"].includes(u.status) && u.daysToDue <= 30;

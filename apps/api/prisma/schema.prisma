@@ -357,6 +357,11 @@ model Document {
   uploadedAt    DateTime          @map("uploaded_at")
   verifiedBy    String?           @map("verified_by") @db.Uuid
   verifiedAt    DateTime?         @map("verified_at")
+  /// { confirmed: string[], failed: string[] }: the verification checklist as the officer left it
+  review        Json?
+  rejectedBy    String?           @map("rejected_by") @db.Uuid
+  rejectedAt    DateTime?         @map("rejected_at")
+  rejectReason  String?           @map("reject_reason")
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   institution   Institution       @relation(fields: [institutionId], references: [id])

@@ -138,7 +138,7 @@ export const RULES: Record<BlockerRule, Rule> = {
         return hit("EVIDENCE_UNVERIFIED", "UNDERTAKING", u.id, `Evidence for “${u.conditionText}” uploaded ${ago === 0 ? "today" : `${plural(ago, "day")} ago`}, not yet verified`, "SCRUTINY_OFFICER", officer?.name ?? null, "Check the evidence and verify or reject it");
       });
     const renewals = w.documents
-      .filter((d) => d.institutionId === app.institutionId && !d.verifiedAt && d.ocrData && d.docType !== "EVIDENCE" && d.docType !== "EVC_REPORT")
+      .filter((d) => d.institutionId === app.institutionId && !d.verifiedAt && !d.rejectedAt && d.ocrData && d.docType !== "EVIDENCE" && d.docType !== "EVC_REPORT")
       .map((d) => hit("EVIDENCE_UNVERIFIED", "DOCUMENT", d.id, `${DOC_TYPE_LABEL[d.docType]} uploaded; the dates read by OCR are not yet confirmed`, "SCRUTINY_OFFICER", officer?.name ?? null, "Confirm the extracted dates against the document"));
     return [...evidence, ...renewals];
   },
