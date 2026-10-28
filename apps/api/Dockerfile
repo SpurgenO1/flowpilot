@@ -8,6 +8,8 @@ WORKDIR /repo
 FROM base AS build
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
+# the postinstall hook runs this script (it skips generation until the schema is copied in)
+COPY apps/api/scripts apps/api/scripts
 COPY packages/shared/package.json packages/shared/
 COPY packages/workflow-config/package.json packages/workflow-config/
 RUN pnpm install --frozen-lockfile --filter "@flowpilot/api..."

@@ -1,0 +1,112 @@
+# Render Blueprint, free tier demo. Dashboard → New → Blueprint → pick this repo.
+#
+# Free-tier trade-offs:
+# · No background workers on free, so the BullMQ worker runs inside the API container.
+#   Free services sleep after 15 minutes idle; the hourly deadline scan only runs while awake.
+# · Free web services can't receive private-network traffic, so web → API and API → AI go
+#   over the public onrender.com URLs. Fill those in after the first deploy (see docs/deploy-render.md).
+# · Free PostgreSQL is deleted after 30 days. Render has no object storage: point S3_* at
+#   Cloudflare R2 (free tier) or any S3 bucket.
+# · No SMTP server: email/SMS delivery fails and is retried; everything else works.
+
+services:
+  - type: web
+    name: flowpilot-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    envVars:
+      # Docker build args (baked into the build): change them, then redeploy with "Clear build cache & deploy"
+      - key: API_PROXY_TARGET # https://flowpilot-api-xxxx.onrender.com, no trailing slash
+        sync: false
+      - key: NEXT_PUBLIC_DEMO_PASSWORD
+        value: FlowPilot@2026
+      - key: NEXT_PUBLIC_REALTIME
+        value: "on"
+
+  - type: web
+    name: flowpilot-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "npx prisma migrate deploy && (node dist/worker.js &) && exec node dist/main.js"
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowpilot-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: flowpilot-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # 32 random bytes, base64. Losing it makes stored files unreadable.
+      - key: FILE_ENCRYPTION_KEY
+        generateValue: true
+      - key: WEB_ORIGIN # https://flowpilot-web-xxxx.onrender.com
+        sync: false
+      - key: AI_SERVICE_URL # https://flowpilot-ai-xxxx.onrender.com; without it the API reads documents offline
+        sync: false
+      # Cloudflare R2: https://<account-id>.r2.cloudflarestorage.com, region "auto", bucket created beforehand
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        value: flowpilot-documents
+      - key: DEMO_PASSWORD
+        value: FlowPilot@2026
+      # one-click demo sign-in and "Rebuild demo data"; all accounts are fictional
+      - key: DEMO_TOOLS
+        value: "on"
+      - key: SEED_IF_EMPTY
+        value: "on"
+
+  - type: web
+    name: flowpilot-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/ai-service/Dockerfile
+    dockerContext: ./apps/ai-service
+    # one worker: two don't fit in the free instance's 512 MB
+    dockerCommand: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ANTHROPIC_API_KEY # optional; empty = cached summaries
+        sync: false
+      - key: LLM_MODEL
+        value: claude-opus-5-5
+
+  - type: keyvalue
+    name: flowpilot-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # BullMQ needs it
+    ipAllowList: [] # internal connections only
+
+databases:
+  - name: flowpilot-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    databaseName: flowpilot
+    user: flowpilot
+    ipAllowList: []
