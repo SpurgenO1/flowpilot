@@ -5,8 +5,8 @@
 #   Free services sleep after 15 minutes idle; the hourly deadline scan only runs while awake.
 # · Free web services can't receive private-network traffic, so web → API and API → AI go
 #   over the public onrender.com URLs. Fill those in after the first deploy (see docs/deploy-render.md).
-# · Free PostgreSQL is deleted after 30 days. Render has no object storage: point S3_* at
-#   Cloudflare R2 (free tier) or any S3 bucket.
+# · Render has no object storage, so uploaded files are stored (encrypted) in PostgreSQL.
+#   Free PostgreSQL is deleted after 30 days.
 # · No SMTP server: email/SMS delivery fails and is retried; everything else works.
 
 services:
@@ -58,17 +58,8 @@ services:
         sync: false
       - key: AI_SERVICE_URL # https://flowpilot-ai-xxxx.onrender.com; without it the API reads documents offline
         sync: false
-      # Cloudflare R2: https://<account-id>.r2.cloudflarestorage.com, region "auto", bucket created beforehand
-      - key: S3_ENDPOINT
-        sync: false
-      - key: S3_REGION
-        value: auto
-      - key: S3_ACCESS_KEY
-        sync: false
-      - key: S3_SECRET_KEY
-        sync: false
-      - key: S3_BUCKET
-        value: flowpilot-documents
+      - key: STORAGE_DRIVER
+        value: db
       - key: DEMO_PASSWORD
         value: FlowPilot@2026
       # one-click demo sign-in and "Rebuild demo data"; all accounts are fictional

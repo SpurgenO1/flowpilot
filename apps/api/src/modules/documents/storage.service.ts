@@ -1,6 +1,7 @@
 import { CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { PrismaService } from "../../common/prisma.service";
 import { config } from "../../config";
 
 const client = (endpoint: string) =>
@@ -30,18 +31,22 @@ function decrypt(stored: Uint8Array): Uint8Array {
 }
 
 /**
- * MinIO (S3-compatible). Files are private and encrypted at rest with AES-256-GCM; the bucket
- * only ever holds ciphertext. Browsers get them through the API (DocumentsService.link), never
- * from MinIO directly.
+ * MinIO (S3-compatible), or PostgreSQL when STORAGE_DRIVER=db (free hosting has no object storage).
+ * Files are private and encrypted at rest with AES-256-GCM; the bucket or table only ever holds
+ * ciphertext. Browsers get them through the API (DocumentsService.link), never from storage directly.
  */
 @Injectable()
 export class StorageService implements OnModuleInit {
   private readonly log = new Logger("Storage");
   private readonly s3 = client(config.s3.endpoint);
+  private readonly db = config.storageDriver === "db";
   private ready = false;
 
+  constructor(private readonly prisma: PrismaService) {}
+
   async onModuleInit() {
-    await this.ensureBucket();
+    if (this.db) this.log.log("Files are stored in PostgreSQL (STORAGE_DRIVER=db)");
+    else await this.ensureBucket();
   }
 
   private async ensureBucket() {
@@ -60,17 +65,31 @@ export class StorageService implements OnModuleInit {
   }
 
   async put(key: string, body: Uint8Array, contentType: string) {
+    if (this.db) {
+      const bytes = Buffer.from(encrypt(body));
+      await this.prisma.storedFile.upsert({ where: { key }, create: { key, contentType, bytes }, update: { contentType, bytes } });
+      return;
+    }
     await this.ensureBucket();
     await this.s3.send(new PutObjectCommand({ Bucket: config.s3.bucket, Key: key, Body: encrypt(body), ContentType: contentType }));
   }
 
   async get(key: string) {
+    if (this.db) {
+      const row = await this.prisma.storedFile.findUnique({ where: { key } });
+      if (!row) throw new Error(`No stored file ${key}`);
+      return decrypt(row.bytes);
+    }
     const out = await this.s3.send(new GetObjectCommand({ Bucket: config.s3.bucket, Key: key }));
     return decrypt(new Uint8Array(await out.Body!.transformToByteArray()));
   }
 
   /** Removes the stored file for good (retention). The database keeps the record and its SHA-256. */
   async delete(key: string) {
+    if (this.db) {
+      await this.prisma.storedFile.deleteMany({ where: { key } });
+      return;
+    }
     await this.s3.send(new DeleteObjectCommand({ Bucket: config.s3.bucket, Key: key }));
   }
 }

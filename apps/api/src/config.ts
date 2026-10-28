@@ -16,6 +16,8 @@ export const config = {
   jwtSecret: env("JWT_SECRET", "dev-access-secret-change-me"),
   jwtRefreshSecret: env("JWT_REFRESH_SECRET", "dev-refresh-secret-change-me"),
   webOrigin: env("WEB_ORIGIN", "http://localhost:3000"),
+  /** "s3" (MinIO or any S3 bucket) or "db" (PostgreSQL, for hosts without object storage) */
+  storageDriver: env("STORAGE_DRIVER", "s3") === "db" ? "db" : "s3",
   s3: {
     endpoint: env("S3_ENDPOINT", "http://localhost:9000"),
     region: env("S3_REGION", "us-east-1"),

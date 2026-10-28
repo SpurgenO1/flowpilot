@@ -23,7 +23,7 @@ import { APPS, EVIDENCE, INSTITUTIONS, LEASES, REGIONS, STAFF, type InstKey } fr
 const TABLES = [
   "audit_logs", "notifications", "escalations", "blockers", "document_validity", "documents", "undertakings", "evc_visits",
   "deficiencies", "stage_history", "applications", "application_types", "route_stages", "route_templates", "sla_rules",
-  "score_settings", "users", "institutions", "regions",
+  "score_settings", "users", "institutions", "regions", "stored_files",
 ];
 
 const actorOf = (u: User): Actor => ({ id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, regionId: u.regionId, institutionId: u.institutionId, isActive: u.isActive });

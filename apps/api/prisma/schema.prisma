@@ -497,3 +497,14 @@ model AuditLog {
   @@index([entityId])
   @@map("audit_logs")
 }
+
+/// File bytes when STORAGE_DRIVER=db (hosts without object storage). Already encrypted by StorageService.
+model StoredFile {
+  key         String   @id
+  contentType String   @map("content_type")
+  bytes       Bytes
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("stored_files")
+}

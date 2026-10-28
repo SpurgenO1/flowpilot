@@ -1,26 +1,17 @@
 # Deploy to Render (free tier demo)
 
-`render.yaml` at the repo root describes everything: web, API (with the worker inside it), AI service, PostgreSQL and Redis.
+`render.yaml` at the repo root describes everything: web, API (with the worker inside it), AI service, PostgreSQL and Redis. Render has no object storage, so uploaded documents are stored, encrypted, in PostgreSQL (`STORAGE_DRIVER=db`). No other accounts are needed.
 
-## 1. Document storage (Cloudflare R2, free)
+## 1. Create the Blueprint
 
-Render has no object storage, so uploaded documents go to R2.
-
-1. Cloudflare dashboard → R2 → **Create bucket** named `flowpilot-documents`.
-2. R2 → **Manage API tokens** → create a token with **Object Read & Write** on that bucket.
-3. Keep the **Access Key ID**, **Secret Access Key** and the endpoint `https://<account-id>.r2.cloudflarestorage.com`.
-
-## 2. Create the Blueprint
-
-1. Push this branch to GitHub.
-2. Render dashboard → **New → Blueprint** → pick the repo and branch.
+1. The code is on `main` on GitHub.
+2. Render dashboard → **New → Blueprint** → pick the repo and the `main` branch.
 3. Render asks for the `sync: false` values:
-   - `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`: from step 1.
    - `ANTHROPIC_API_KEY`: optional.
    - `API_PROXY_TARGET`, `WEB_ORIGIN`, `AI_SERVICE_URL`: leave empty for now. The URLs only exist after the first deploy.
 4. **Apply**. The first API start runs the migrations and builds the demo data (a minute or two).
 
-## 3. Connect the services
+## 2. Connect the services
 
 Each service's URL is at the top of its page (`https://<name>-xxxx.onrender.com`).
 
@@ -39,5 +30,5 @@ Open the web URL and sign in with any demo account from the README.
 - Services sleep after 15 minutes idle. The first request takes about a minute, and the web, API and AI services each wake separately. Open the API's `/api/v1/health` before a demo to wake it.
 - The hourly deadline scan and the 09:30 digest only run while the API is awake. In a demo, **Admin → Demo clock** runs the scan on demand.
 - No SMTP server, so email and SMS deliveries fail and are logged. The in-app notifications still work.
-- Free PostgreSQL is deleted 30 days after creation. Upgrade it, or create a new one and redeploy the API, which re-seeds the empty database.
+- Free PostgreSQL is 1 GB and is deleted 30 days after creation, uploaded documents included. Upgrade it, or create a new one and redeploy the API, which re-seeds the empty database.
 - The API and worker share 512 MB. If the API restarts with out-of-memory errors, move it to the Starter plan.
